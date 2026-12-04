@@ -34,3 +34,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/app_icon.png
+    - assets/duas/ar.json
+    - assets/duas/en.json
+    - assets/duas/bn.json
+    - assets/duas/ur.json
+    - assets/duas/id.json
+    - assets/duas/ms.json
+    - assets/duas/ha.json
+    - assets/duas/uz.json
+    - assets/duas/kk.json
+    - assets/duas/tk.json
+    - assets/duas/ug.json
+    - assets/duas/dv.json
