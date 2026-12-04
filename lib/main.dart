@@ -20,8 +20,64 @@ void main() async {
 }
 
 // ============================================================================
-// 1. DATA MODELS
+// 1. DATA MODELS & 12-LANGUAGE CONFIGURATION
 // ============================================================================
+
+class LanguageOption {
+  final String code;
+  final String nativeName;
+  final bool isRtl;
+
+  const LanguageOption({
+    required this.code,
+    required this.nativeName,
+    required this.isRtl,
+  });
+}
+
+const List<LanguageOption> kSupportedLanguages = [
+  LanguageOption(code: 'ar', nativeName: 'العربية', isRtl: true),
+  LanguageOption(code: 'en', nativeName: 'English', isRtl: false),
+  LanguageOption(code: 'bn', nativeName: 'বাংলা', isRtl: false),
+  LanguageOption(code: 'ur', nativeName: 'اردو', isRtl: true),
+  LanguageOption(code: 'id', nativeName: 'Bahasa Indonesia', isRtl: false),
+  LanguageOption(code: 'ms', nativeName: 'Bahasa Melayu', isRtl: false),
+  LanguageOption(code: 'ha', nativeName: 'Hausa', isRtl: false),
+  LanguageOption(code: 'uz', nativeName: 'Oʻzbekcha', isRtl: false),
+  LanguageOption(code: 'kk', nativeName: 'Қазақша', isRtl: false),
+  LanguageOption(code: 'tk', nativeName: 'Türkmençe', isRtl: false),
+  LanguageOption(code: 'ug', nativeName: 'ئۇيغۇرچە', isRtl: true),
+  LanguageOption(code: 'dv', nativeName: 'ދިވެހި', isRtl: true),
+];
+
+class DuaItem {
+  final int id;
+  final String category;
+  final String title;
+  final String arabic;
+  final String translation;
+  final String reference;
+
+  const DuaItem({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.arabic,
+    required this.translation,
+    required this.reference,
+  });
+
+  factory DuaItem.fromJson(Map<String, dynamic> json) => DuaItem(
+        id: (json['id'] is int)
+            ? json['id']
+            : int.tryParse(json['id'].toString()) ?? 0,
+        category: json['category']?.toString() ?? 'General',
+        title: json['title']?.toString() ?? '',
+        arabic: json['arabic']?.toString() ?? '',
+        translation: json['translation']?.toString() ?? '',
+        reference: json['reference']?.toString() ?? '',
+      );
+}
 
 class DhikrItem {
   final String id;
@@ -47,7 +103,8 @@ class DhikrItem {
       };
 
   factory DhikrItem.fromJson(Map<String, dynamic> json) => DhikrItem(
-        id: json['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        id: json['id']?.toString() ??
+            DateTime.now().millisecondsSinceEpoch.toString(),
         title: json['title']?.toString() ?? 'Dhikr',
         arabic: json['arabic']?.toString() ?? '',
         meaning: json['meaning']?.toString() ?? '',
@@ -64,37 +121,51 @@ class RegionInfo {
   final double lat;
   final double lng;
 
-  const RegionInfo(this.name, this.timezone, this.utcLabel, this.lat, this.lng);
+  const RegionInfo(
+      this.name, this.timezone, this.utcLabel, this.lat, this.lng);
 }
 
-// 95+ Muslim-majority & global Muslim-populated regions with exact coordinates & IANA Timezones
 const List<RegionInfo> kGlobalRegions = [
   // South Asia
   RegionInfo('Bangladesh - Dhaka', 'Asia/Dhaka', 'UTC+6', 23.8103, 90.4125),
-  RegionInfo('Bangladesh - Chattogram', 'Asia/Dhaka', 'UTC+6', 22.3569, 91.7832),
+  RegionInfo(
+      'Bangladesh - Chattogram', 'Asia/Dhaka', 'UTC+6', 22.3569, 91.7832),
   RegionInfo('Bangladesh - Sylhet', 'Asia/Dhaka', 'UTC+6', 24.8949, 91.8687),
   RegionInfo('Bangladesh - Rajshahi', 'Asia/Dhaka', 'UTC+6', 24.3745, 88.6042),
   RegionInfo('Bangladesh - Khulna', 'Asia/Dhaka', 'UTC+6', 22.8456, 89.5403),
   RegionInfo('Bangladesh - Barishal', 'Asia/Dhaka', 'UTC+6', 22.7010, 90.3535),
   RegionInfo('Bangladesh - Rangpur', 'Asia/Dhaka', 'UTC+6', 25.7439, 89.2752),
-  RegionInfo('Bangladesh - Mymensingh', 'Asia/Dhaka', 'UTC+6', 24.7471, 90.4203),
-  RegionInfo('India - Kolkata (East)', 'Asia/Kolkata', 'UTC+5:30', 22.5726, 88.3639),
-  RegionInfo('India - New Delhi (North)', 'Asia/Kolkata', 'UTC+5:30', 28.6139, 77.2090),
-  RegionInfo('India - Mumbai (West)', 'Asia/Kolkata', 'UTC+5:30', 19.0760, 72.8777),
-  RegionInfo('India - Hyderabad (South)', 'Asia/Kolkata', 'UTC+5:30', 17.3850, 78.4867),
-  RegionInfo('Pakistan - Islamabad', 'Asia/Karachi', 'UTC+5', 33.6844, 73.0479),
+  RegionInfo(
+      'Bangladesh - Mymensingh', 'Asia/Dhaka', 'UTC+6', 24.7471, 90.4203),
+  RegionInfo(
+      'India - Kolkata (East)', 'Asia/Kolkata', 'UTC+5:30', 22.5726, 88.3639),
+  RegionInfo('India - New Delhi (North)', 'Asia/Kolkata', 'UTC+5:30', 28.6139,
+      77.2090),
+  RegionInfo(
+      'India - Mumbai (West)', 'Asia/Kolkata', 'UTC+5:30', 19.0760, 72.8777),
+  RegionInfo('India - Hyderabad (South)', 'Asia/Kolkata', 'UTC+5:30', 17.3850,
+      78.4867),
+  RegionInfo(
+      'Pakistan - Islamabad', 'Asia/Karachi', 'UTC+5', 33.6844, 73.0479),
   RegionInfo('Pakistan - Karachi', 'Asia/Karachi', 'UTC+5', 24.8607, 67.0011),
   RegionInfo('Pakistan - Lahore', 'Asia/Karachi', 'UTC+5', 31.5204, 74.3587),
   RegionInfo('Maldives - Male', 'Indian/Maldives', 'UTC+5', 4.1755, 73.5093),
-  RegionInfo('Afghanistan - Kabul', 'Asia/Kabul', 'UTC+4:30', 34.5553, 69.2075),
-  RegionInfo('Sri Lanka - Colombo', 'Asia/Colombo', 'UTC+5:30', 6.9271, 79.8612),
-  RegionInfo('Nepal - Kathmandu', 'Asia/Kathmandu', 'UTC+5:45', 27.7172, 85.3240),
+  RegionInfo(
+      'Afghanistan - Kabul', 'Asia/Kabul', 'UTC+4:30', 34.5553, 69.2075),
+  RegionInfo(
+      'Sri Lanka - Colombo', 'Asia/Colombo', 'UTC+5:30', 6.9271, 79.8612),
+  RegionInfo(
+      'Nepal - Kathmandu', 'Asia/Kathmandu', 'UTC+5:45', 27.7172, 85.3240),
 
-  // Middle East (Including Holy Cities Makkah & Madinah)
-  RegionInfo('Saudi Arabia - Makkah', 'Asia/Riyadh', 'UTC+3', 21.4225, 39.8262),
-  RegionInfo('Saudi Arabia - Madinah', 'Asia/Riyadh', 'UTC+3', 24.4672, 39.6111),
-  RegionInfo('Saudi Arabia - Riyadh', 'Asia/Riyadh', 'UTC+3', 24.7136, 46.6753),
-  RegionInfo('Saudi Arabia - Jeddah', 'Asia/Riyadh', 'UTC+3', 21.4858, 39.1925),
+  // Middle East
+  RegionInfo(
+      'Saudi Arabia - Makkah', 'Asia/Riyadh', 'UTC+3', 21.4225, 39.8262),
+  RegionInfo(
+      'Saudi Arabia - Madinah', 'Asia/Riyadh', 'UTC+3', 24.4672, 39.6111),
+  RegionInfo(
+      'Saudi Arabia - Riyadh', 'Asia/Riyadh', 'UTC+3', 24.7136, 46.6753),
+  RegionInfo(
+      'Saudi Arabia - Jeddah', 'Asia/Riyadh', 'UTC+3', 21.4858, 39.1925),
   RegionInfo('UAE - Dubai', 'Asia/Dubai', 'UTC+4', 25.2048, 55.2708),
   RegionInfo('UAE - Abu Dhabi', 'Asia/Dubai', 'UTC+4', 24.4539, 54.3773),
   RegionInfo('Qatar - Doha', 'Asia/Qatar', 'UTC+3', 25.2854, 51.5310),
@@ -103,7 +174,8 @@ const List<RegionInfo> kGlobalRegions = [
   RegionInfo('Bahrain - Manama', 'Asia/Bahrain', 'UTC+3', 26.2285, 50.5860),
   RegionInfo('Turkey - Istanbul', 'Europe/Istanbul', 'UTC+3', 41.0082, 28.9784),
   RegionInfo('Turkey - Ankara', 'Europe/Istanbul', 'UTC+3', 39.9334, 32.8597),
-  RegionInfo('Palestine - Jerusalem (Al-Quds)', 'Asia/Jerusalem', 'UTC+2', 31.7683, 35.2137),
+  RegionInfo('Palestine - Jerusalem (Al-Quds)', 'Asia/Jerusalem', 'UTC+2',
+      31.7683, 35.2137),
   RegionInfo('Jordan - Amman', 'Asia/Amman', 'UTC+3', 31.9454, 35.9284),
   RegionInfo('Lebanon - Beirut', 'Asia/Beirut', 'UTC+2', 33.8938, 35.5018),
   RegionInfo('Iraq - Baghdad', 'Asia/Baghdad', 'UTC+3', 33.3152, 44.3661),
@@ -113,47 +185,65 @@ const List<RegionInfo> kGlobalRegions = [
 
   // Southeast & East Asia
   RegionInfo('Indonesia - Jakarta', 'Asia/Jakarta', 'UTC+7', -6.2088, 106.8456),
-  RegionInfo('Indonesia - Makassar', 'Asia/Makassar', 'UTC+8', -5.1477, 119.4327),
-  RegionInfo('Malaysia - Kuala Lumpur', 'Asia/Kuala_Lumpur', 'UTC+8', 3.1390, 101.6869),
-  RegionInfo('Brunei - Bandar Seri Begawan', 'Asia/Brunei', 'UTC+8', 4.9031, 114.9398),
+  RegionInfo(
+      'Indonesia - Makassar', 'Asia/Makassar', 'UTC+8', -5.1477, 119.4327),
+  RegionInfo('Malaysia - Kuala Lumpur', 'Asia/Kuala_Lumpur', 'UTC+8', 3.1390,
+      101.6869),
+  RegionInfo('Brunei - Bandar Seri Begawan', 'Asia/Brunei', 'UTC+8', 4.9031,
+      114.9398),
   RegionInfo('Singapore', 'Asia/Singapore', 'UTC+8', 1.3521, 103.8198),
-  RegionInfo('China - Beijing / Shanghai', 'Asia/Shanghai', 'UTC+8', 31.2304, 121.4737),
+  RegionInfo(
+      'China - Beijing / Shanghai', 'Asia/Shanghai', 'UTC+8', 31.2304, 121.4737),
   RegionInfo('China - Guangzhou', 'Asia/Shanghai', 'UTC+8', 23.1291, 113.2644),
-  RegionInfo('China - Urumqi (Xinjiang)', 'Asia/Urumqi', 'UTC+6', 43.8256, 87.6168),
+  RegionInfo(
+      'China - Urumqi (Xinjiang)', 'Asia/Urumqi', 'UTC+6', 43.8256, 87.6168),
   RegionInfo('Japan - Tokyo', 'Asia/Tokyo', 'UTC+9', 35.6762, 139.6503),
   RegionInfo('South Korea - Seoul', 'Asia/Seoul', 'UTC+9', 37.5665, 126.9780),
   RegionInfo('Thailand - Bangkok', 'Asia/Bangkok', 'UTC+7', 13.7563, 100.5018),
-  RegionInfo('Philippines - Manila', 'Asia/Manila', 'UTC+8', 14.5995, 120.9842),
+  RegionInfo(
+      'Philippines - Manila', 'Asia/Manila', 'UTC+8', 14.5995, 120.9842),
   RegionInfo('Myanmar - Yangon', 'Asia/Yangon', 'UTC+6:30', 16.8409, 96.1735),
   RegionInfo('Hong Kong', 'Asia/Hong_Kong', 'UTC+8', 22.3193, 114.1694),
   RegionInfo('Taiwan - Taipei', 'Asia/Taipei', 'UTC+8', 25.0330, 121.5654),
 
   // Central Asia
-  RegionInfo('Uzbekistan - Tashkent', 'Asia/Tashkent', 'UTC+5', 41.2995, 69.2401),
+  RegionInfo(
+      'Uzbekistan - Tashkent', 'Asia/Tashkent', 'UTC+5', 41.2995, 69.2401),
   RegionInfo('Kazakhstan - Astana', 'Asia/Almaty', 'UTC+5', 51.1694, 71.4491),
   RegionInfo('Kazakhstan - Almaty', 'Asia/Almaty', 'UTC+5', 43.2220, 76.8512),
-  RegionInfo('Kyrgyzstan - Bishkek', 'Asia/Bishkek', 'UTC+6', 42.8746, 74.5698),
-  RegionInfo('Tajikistan - Dushanbe', 'Asia/Dushanbe', 'UTC+5', 38.5598, 68.7870),
-  RegionInfo('Turkmenistan - Ashgabat', 'Asia/Ashgabat', 'UTC+5', 37.9601, 58.3261),
+  RegionInfo(
+      'Kyrgyzstan - Bishkek', 'Asia/Bishkek', 'UTC+6', 42.8746, 74.5698),
+  RegionInfo(
+      'Tajikistan - Dushanbe', 'Asia/Dushanbe', 'UTC+5', 38.5598, 68.7870),
+  RegionInfo(
+      'Turkmenistan - Ashgabat', 'Asia/Ashgabat', 'UTC+5', 37.9601, 58.3261),
   RegionInfo('Azerbaijan - Baku', 'Asia/Baku', 'UTC+4', 40.4093, 49.8671),
 
   // Europe
-  RegionInfo('United Kingdom - London', 'Europe/London', 'UTC+0', 51.5074, -0.1278),
-  RegionInfo('United Kingdom - Birmingham', 'Europe/London', 'UTC+0', 52.4862, -1.8904),
+  RegionInfo(
+      'United Kingdom - London', 'Europe/London', 'UTC+0', 51.5074, -0.1278),
+  RegionInfo('United Kingdom - Birmingham', 'Europe/London', 'UTC+0', 52.4862,
+      -1.8904),
   RegionInfo('Germany - Berlin', 'Europe/Berlin', 'UTC+1', 52.5200, 13.4050),
   RegionInfo('Germany - Frankfurt', 'Europe/Berlin', 'UTC+1', 50.1109, 8.6821),
   RegionInfo('France - Paris', 'Europe/Paris', 'UTC+1', 48.8566, 2.3522),
   RegionInfo('Italy - Rome', 'Europe/Rome', 'UTC+1', 41.9028, 12.4964),
   RegionInfo('Spain - Madrid', 'Europe/Madrid', 'UTC+1', 40.4168, -3.7038),
-  RegionInfo('Netherlands - Amsterdam', 'Europe/Amsterdam', 'UTC+1', 52.3676, 4.9041),
-  RegionInfo('Belgium - Brussels', 'Europe/Brussels', 'UTC+1', 50.8503, 4.3517),
-  RegionInfo('Sweden - Stockholm', 'Europe/Stockholm', 'UTC+1', 59.3293, 18.0686),
+  RegionInfo(
+      'Netherlands - Amsterdam', 'Europe/Amsterdam', 'UTC+1', 52.3676, 4.9041),
+  RegionInfo(
+      'Belgium - Brussels', 'Europe/Brussels', 'UTC+1', 50.8503, 4.3517),
+  RegionInfo(
+      'Sweden - Stockholm', 'Europe/Stockholm', 'UTC+1', 59.3293, 18.0686),
   RegionInfo('Norway - Oslo', 'Europe/Oslo', 'UTC+1', 59.9139, 10.7522),
-  RegionInfo('Denmark - Copenhagen', 'Europe/Copenhagen', 'UTC+1', 55.6761, 12.5683),
-  RegionInfo('Switzerland - Zurich', 'Europe/Zurich', 'UTC+1', 47.3769, 8.5417),
+  RegionInfo(
+      'Denmark - Copenhagen', 'Europe/Copenhagen', 'UTC+1', 55.6761, 12.5683),
+  RegionInfo(
+      'Switzerland - Zurich', 'Europe/Zurich', 'UTC+1', 47.3769, 8.5417),
   RegionInfo('Austria - Vienna', 'Europe/Vienna', 'UTC+1', 48.2082, 16.3738),
   RegionInfo('Ireland - Dublin', 'Europe/Dublin', 'UTC+0', 53.3498, -6.2603),
-  RegionInfo('Bosnia & Herzegovina - Sarajevo', 'Europe/Sarajevo', 'UTC+1', 43.8563, 18.4131),
+  RegionInfo('Bosnia & Herzegovina - Sarajevo', 'Europe/Sarajevo', 'UTC+1',
+      43.8563, 18.4131),
   RegionInfo('Albania - Tirana', 'Europe/Tirane', 'UTC+1', 41.3275, 19.8187),
   RegionInfo('Kosovo - Pristina', 'Europe/Belgrade', 'UTC+1', 42.6629, 21.1655),
   RegionInfo('Russia - Moscow', 'Europe/Moscow', 'UTC+3', 55.7558, 37.6173),
@@ -162,45 +252,60 @@ const List<RegionInfo> kGlobalRegions = [
 
   // Africa
   RegionInfo('Egypt - Cairo', 'Africa/Cairo', 'UTC+2', 30.0444, 31.2357),
-  RegionInfo('Morocco - Casablanca', 'Africa/Casablanca', 'UTC+1', 33.5731, -7.5898),
+  RegionInfo(
+      'Morocco - Casablanca', 'Africa/Casablanca', 'UTC+1', 33.5731, -7.5898),
   RegionInfo('Algeria - Algiers', 'Africa/Algiers', 'UTC+1', 36.7538, 3.0588),
   RegionInfo('Tunisia - Tunis', 'Africa/Tunis', 'UTC+1', 36.8065, 10.1815),
   RegionInfo('Libya - Tripoli', 'Africa/Tripoli', 'UTC+2', 32.8872, 13.1913),
   RegionInfo('Sudan - Khartoum', 'Africa/Khartoum', 'UTC+2', 15.5007, 32.5599),
   RegionInfo('Nigeria - Abuja', 'Africa/Lagos', 'UTC+1', 9.0765, 7.3986),
   RegionInfo('Nigeria - Lagos', 'Africa/Lagos', 'UTC+1', 6.5244, 3.3792),
-  RegionInfo('South Africa - Johannesburg', 'Africa/Johannesburg', 'UTC+2', -26.2041, 28.0473),
-  RegionInfo('South Africa - Cape Town', 'Africa/Johannesburg', 'UTC+2', -33.9249, 18.4241),
+  RegionInfo('South Africa - Johannesburg', 'Africa/Johannesburg', 'UTC+2',
+      -26.2041, 28.0473),
+  RegionInfo('South Africa - Cape Town', 'Africa/Johannesburg', 'UTC+2',
+      -33.9249, 18.4241),
   RegionInfo('Kenya - Nairobi', 'Africa/Nairobi', 'UTC+3', -1.2921, 36.8219),
-  RegionInfo('Somalia - Mogadishu', 'Africa/Mogadishu', 'UTC+3', 2.0469, 45.3182),
-  RegionInfo('Ethiopia - Addis Ababa', 'Africa/Addis_Ababa', 'UTC+3', 9.0320, 38.7469),
+  RegionInfo(
+      'Somalia - Mogadishu', 'Africa/Mogadishu', 'UTC+3', 2.0469, 45.3182),
+  RegionInfo('Ethiopia - Addis Ababa', 'Africa/Addis_Ababa', 'UTC+3', 9.0320,
+      38.7469),
   RegionInfo('Senegal - Dakar', 'Africa/Dakar', 'UTC+0', 14.7167, -17.4677),
 
   // Americas & Oceania
-  RegionInfo('USA - New York (EST)', 'America/New_York', 'UTC-5', 40.7128, -74.0060),
-  RegionInfo('USA - Chicago (CST)', 'America/Chicago', 'UTC-6', 41.8781, -87.6298),
-  RegionInfo('USA - Houston (CST)', 'America/Chicago', 'UTC-6', 29.7604, -95.3698),
-  RegionInfo('USA - Los Angeles (PST)', 'America/Los_Angeles', 'UTC-8', 34.0522, -118.2437),
+  RegionInfo(
+      'USA - New York (EST)', 'America/New_York', 'UTC-5', 40.7128, -74.0060),
+  RegionInfo(
+      'USA - Chicago (CST)', 'America/Chicago', 'UTC-6', 41.8781, -87.6298),
+  RegionInfo(
+      'USA - Houston (CST)', 'America/Chicago', 'UTC-6', 29.7604, -95.3698),
+  RegionInfo('USA - Los Angeles (PST)', 'America/Los_Angeles', 'UTC-8', 34.0522,
+      -118.2437),
   RegionInfo('Canada - Toronto', 'America/Toronto', 'UTC-5', 43.6532, -79.3832),
-  RegionInfo('Canada - Vancouver', 'America/Vancouver', 'UTC-8', 49.2827, -123.1207),
-  RegionInfo('Brazil - Sao Paulo', 'America/Sao_Paulo', 'UTC-3', -23.5505, -46.6333),
-  RegionInfo('Australia - Sydney', 'Australia/Sydney', 'UTC+10', -33.8688, 151.2093),
-  RegionInfo('Australia - Melbourne', 'Australia/Melbourne', 'UTC+10', -37.8136, 144.9631),
-  RegionInfo('Australia - Perth', 'Australia/Perth', 'UTC+8', -31.9505, 115.8605),
-  RegionInfo('New Zealand - Auckland', 'Pacific/Auckland', 'UTC+12', -36.8485, 174.7633),
+  RegionInfo(
+      'Canada - Vancouver', 'America/Vancouver', 'UTC-8', 49.2827, -123.1207),
+  RegionInfo(
+      'Brazil - Sao Paulo', 'America/Sao_Paulo', 'UTC-3', -23.5505, -46.6333),
+  RegionInfo(
+      'Australia - Sydney', 'Australia/Sydney', 'UTC+10', -33.8688, 151.2093),
+  RegionInfo('Australia - Melbourne', 'Australia/Melbourne', 'UTC+10', -37.8136,
+      144.9631),
+  RegionInfo(
+      'Australia - Perth', 'Australia/Perth', 'UTC+8', -31.9505, 115.8605),
+  RegionInfo('New Zealand - Auckland', 'Pacific/Auckland', 'UTC+12', -36.8485,
+      174.7633),
 ];
 
 // ============================================================================
-// 2. OFFLINE SOLAR & TIMING ENGINE (WITH 3-MIN SEHRI-FAJR GAP & 30-MIN IFTAR)
+// 2. OFFLINE SOLAR & TIMING ENGINE
 // ============================================================================
 
 class DailySolarTimes {
-  final int sehriEndMin; // Imsak / Sehri ends (3 mins before Fajr)
-  final int fajrStartMin; // Fajr begins
-  final int sunriseMin; // Sunrise begins (Forbidden 15m)
-  final int zawwalStartMin; // Solar Noon - 8m (Forbidden 16m)
-  final int solarNoonMin; // Dhuhr / Midday
-  final int sunsetMin; // Sunset / Maghrib / Iftar begins (Forbidden 15m before sunset)
+  final int sehriEndMin;
+  final int fajrStartMin;
+  final int sunriseMin;
+  final int zawwalStartMin;
+  final int solarNoonMin;
+  final int sunsetMin;
 
   const DailySolarTimes({
     required this.sehriEndMin,
@@ -217,7 +322,7 @@ class LiveTimingStatus {
   final String label;
   final String colorHex;
   final bool isForbidden;
-  final String dayPhase; // 'sunrise', 'midday', 'sunset', 'night'
+  final String dayPhase;
   final String hijriFormatted;
   final String gregFormatted;
 
@@ -251,7 +356,8 @@ class SolarEngine {
     double tzOffsetHours = 6.0;
     try {
       final loc = tz.getLocation(region.timezone);
-      final tzDate = tz.TZDateTime(loc, localDate.year, localDate.month, localDate.day, 12, 0);
+      final tzDate = tz.TZDateTime(
+          loc, localDate.year, localDate.month, localDate.day, 12, 0);
       tzOffsetHours = tzDate.timeZoneOffset.inMinutes / 60.0;
     } catch (_) {
       tzOffsetHours = DateTime.now().timeZoneOffset.inMinutes / 60.0;
@@ -276,7 +382,8 @@ class SolarEngine {
         0.00148 * math.sin(3 * gamma);
 
     final double latRad = region.lat * math.pi / 180.0;
-    final double noonMinutes = 720.0 - 4.0 * region.lng - eqTime + (tzOffsetHours * 60.0);
+    final double noonMinutes =
+        720.0 - 4.0 * region.lng - eqTime + (tzOffsetHours * 60.0);
 
     double hourAngleForZenith(double zenithDeg) {
       final double zenithRad = zenithDeg * math.pi / 180.0;
@@ -289,9 +396,12 @@ class SolarEngine {
     final double haSunrise = hourAngleForZenith(90.833);
     final double haFajr = hourAngleForZenith(108.0);
 
-    final int sunrise = (noonMinutes - 4.0 * haSunrise).round() + manualOffsetMinutes;
-    final int sunset = (noonMinutes + 4.0 * haSunrise).round() + manualOffsetMinutes;
-    final int fajrStart = (noonMinutes - 4.0 * haFajr).round() + manualOffsetMinutes;
+    final int sunrise =
+        (noonMinutes - 4.0 * haSunrise).round() + manualOffsetMinutes;
+    final int sunset =
+        (noonMinutes + 4.0 * haSunrise).round() + manualOffsetMinutes;
+    final int fajrStart =
+        (noonMinutes - 4.0 * haFajr).round() + manualOffsetMinutes;
     final int sehriEnd = fajrStart - 3;
     final int noon = noonMinutes.round() + manualOffsetMinutes;
     final int zawwalStart = noon - 8;
@@ -332,15 +442,19 @@ class SolarEngine {
     }
     hijriBaseDate = hijriBaseDate.add(Duration(days: hijriDayAdjustment));
     final hijri = HijriCalendar.fromDate(hijriBaseDate);
-    final String hijriStr = '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear}';
+    final String hijriStr =
+        '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear}';
     final String gregStr = DateFormat('EEE, d MMM').format(now);
 
     String phase = 'night';
-    if (currentMin >= times.fajrStartMin && currentMin < times.sunriseMin + 150) {
+    if (currentMin >= times.fajrStartMin &&
+        currentMin < times.sunriseMin + 150) {
       phase = 'sunrise';
-    } else if (currentMin >= times.sunriseMin + 150 && currentMin < times.sunsetMin - 60) {
+    } else if (currentMin >= times.sunriseMin + 150 &&
+        currentMin < times.sunsetMin - 60) {
       phase = 'midday';
-    } else if (currentMin >= times.sunsetMin - 60 && currentMin < times.sunsetMin + 45) {
+    } else if (currentMin >= times.sunsetMin - 60 &&
+        currentMin < times.sunsetMin + 45) {
       phase = 'sunset';
     } else {
       phase = 'night';
@@ -358,7 +472,8 @@ class SolarEngine {
       );
     }
 
-    if (currentMin >= times.zawwalStartMin && currentMin < times.solarNoonMin + 8) {
+    if (currentMin >= times.zawwalStartMin &&
+        currentMin < times.solarNoonMin + 8) {
       return LiveTimingStatus(
         icon: '⛔',
         label: 'Zawwal (No Salah)',
@@ -395,7 +510,8 @@ class SolarEngine {
       );
     }
 
-    if (currentMin >= times.sehriEndMin - 30 && currentMin < times.sehriEndMin) {
+    if (currentMin >= times.sehriEndMin - 30 &&
+        currentMin < times.sehriEndMin) {
       final int rem = times.sehriEndMin - currentMin;
       return LiveTimingStatus(
         icon: '🥣',
@@ -441,20 +557,22 @@ class SolarEngine {
 }
 
 // ============================================================================
-// 3. TIMEZONE-AWARE NOTIFICATION SERVICE (4 TOGGLEABLE SWITCHES)
+// 3. NOTIFICATION SERVICE
 // ============================================================================
 
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
   Future<void> init() async {
     if (_initialized) return;
     try {
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidSettings);
       await _plugin.initialize(initSettings);
 
@@ -478,7 +596,10 @@ class NotificationService {
       await init();
       await _plugin.cancelAll();
 
-      if (!notifSehriStart && !notifSehriEnd && !notifIftar && !notifForbidden) {
+      if (!notifSehriStart &&
+          !notifSehriEnd &&
+          !notifIftar &&
+          !notifForbidden) {
         return;
       }
 
@@ -494,9 +615,11 @@ class NotificationService {
 
       for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
         final targetDate = now.add(Duration(days: dayOffset));
-        final solar = SolarEngine.calculate(targetDate, region, manualOffsetMinutes);
+        final solar =
+            SolarEngine.calculate(targetDate, region, manualOffsetMinutes);
 
-        Future<void> scheduleAtMinute(int minuteOfDay, String title, String body) async {
+        Future<void> scheduleAtMinute(
+            int minuteOfDay, String title, String body) async {
           final int h = (minuteOfDay ~/ 60).clamp(0, 23);
           final int m = (minuteOfDay % 60).clamp(0, 59);
           final scheduled = tz.TZDateTime(
@@ -512,7 +635,8 @@ class NotificationService {
             const androidDetails = AndroidNotificationDetails(
               'tasbih_solar_alerts',
               'Solar & Fasting Reminders',
-              channelDescription: 'Notifications for Sehri, Iftar, and Forbidden Salah times',
+              channelDescription:
+                  'Notifications for Sehri, Iftar, and Forbidden Salah times',
               importance: Importance.high,
               priority: Priority.high,
             );
@@ -576,21 +700,24 @@ class NotificationService {
 }
 
 // ============================================================================
-// 4. HOME WIDGET SYNC HELPER (4x1 ULTRA-SLIM CAPSULE)
+// 4. HOME WIDGET SYNC HELPER
 // ============================================================================
 
 class WidgetSyncService {
   static Future<void> sync({
-    required int todayCount,
+    required int totalTodayAllDhikrs,
     required LiveTimingStatus status,
   }) async {
     try {
-      await HomeWidget.saveWidgetData<String>('today_text', '📿 Today: $todayCount');
+      await HomeWidget.saveWidgetData<String>(
+          'today_text', '📿 Today: $totalTodayAllDhikrs');
       await HomeWidget.saveWidgetData<String>(
           'status_text', '${status.icon} ${status.label}');
       await HomeWidget.saveWidgetData<String>('status_color', status.colorHex);
-      await HomeWidget.saveWidgetData<String>('hijri_text', status.hijriFormatted);
-      await HomeWidget.saveWidgetData<String>('greg_text', status.gregFormatted);
+      await HomeWidget.saveWidgetData<String>(
+          'hijri_text', status.hijriFormatted);
+      await HomeWidget.saveWidgetData<String>(
+          'greg_text', status.gregFormatted);
       await HomeWidget.saveWidgetData<String>('day_phase', status.dayPhase);
 
       await HomeWidget.updateWidget(
@@ -602,7 +729,7 @@ class WidgetSyncService {
 }
 
 // ============================================================================
-// 5. MAIN APPLICATION & THEME ENGINE (DARK / LIGHT PORCELAIN / AMOLED)
+// 5. MAIN APPLICATION
 // ============================================================================
 
 enum AppThemeMode { dark, light, amoled }
@@ -617,10 +744,20 @@ class TasbihApp extends StatefulWidget {
 class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   List<DhikrItem> _dhikrList = [];
   int _selectedDhikrIndex = 0;
-  int _sessionCount = 0;
-  int _todayCount = 0;
-  int _lifetimeCount = 0;
+
+  // Per-dhikr tracking maps
+  Map<String, int> _dhikrSessionCounts = {};
+  Map<String, int> _dhikrTodayCounts = {};
+  Map<String, int> _dhikrLifetimeCounts = {};
+  String _lastActiveDate = '';
+
+  // Combined daily history for 7-day weekly progress chart
   Map<String, int> _weeklyHistory = {};
+
+  // Language & Duas state (Default: English 'en')
+  String _selectedLangCode = 'en';
+  List<DuaItem> _loadedDuas = [];
+  bool _duasLoading = false;
 
   AppThemeMode _themeMode = AppThemeMode.dark;
   double _fontScale = 1.0;
@@ -686,6 +823,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _dhikrList = List.from(_defaultDhikrs);
+    _lastActiveDate = _todayKey();
     _liveStatus = SolarEngine.getLiveStatus(
       region: kGlobalRegions[_regionIndex],
       manualOffsetMinutes: _manualTimeOffset,
@@ -714,6 +852,48 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   String _todayKey() => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
+  void _ensureDateRollover() {
+    final today = _todayKey();
+    if (_lastActiveDate != today) {
+      _dhikrTodayCounts.clear();
+      _lastActiveDate = today;
+    }
+  }
+
+  int get _totalTodayAcrossAllDhikrs {
+    _ensureDateRollover();
+    int sum = 0;
+    for (final v in _dhikrTodayCounts.values) {
+      sum += v;
+    }
+    return sum;
+  }
+
+  Future<void> _loadDuasForLanguage(String langCode) async {
+    if (mounted) {
+      setState(() => _duasLoading = true);
+    }
+    try {
+      final raw = await rootBundle.loadString('assets/duas/$langCode.json');
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final list = (decoded['duas'] as List? ?? [])
+          .map((e) => DuaItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (mounted) {
+        setState(() {
+          _loadedDuas = list;
+          _duasLoading = false;
+        });
+      }
+    } catch (_) {
+      if (langCode != 'en') {
+        await _loadDuasForLanguage('en');
+      } else if (mounted) {
+        setState(() => _duasLoading = false);
+      }
+    }
+  }
+
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -727,10 +907,43 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       } catch (_) {}
     }
 
-    _selectedDhikrIndex =
-        (prefs.getInt('selected_dhikr_index') ?? 0).clamp(0, _dhikrList.length - 1);
-    _sessionCount = prefs.getInt('session_count') ?? 0;
-    _lifetimeCount = prefs.getInt('lifetime_count') ?? 0;
+    _selectedDhikrIndex = (prefs.getInt('selected_dhikr_index') ?? 0)
+        .clamp(0, _dhikrList.length - 1);
+
+    _lastActiveDate = prefs.getString('last_active_date') ?? _todayKey();
+
+    final rawSessionMap = prefs.getString('dhikr_session_map');
+    if (rawSessionMap != null) {
+      try {
+        final Map<String, dynamic> m = jsonDecode(rawSessionMap);
+        _dhikrSessionCounts =
+            m.map((k, v) => MapEntry(k, (v as num).toInt()));
+      } catch (_) {}
+    }
+
+    final rawTodayMap = prefs.getString('dhikr_today_map');
+    if (rawTodayMap != null) {
+      try {
+        final Map<String, dynamic> m = jsonDecode(rawTodayMap);
+        _dhikrTodayCounts = m.map((k, v) => MapEntry(k, (v as num).toInt()));
+      } catch (_) {}
+    }
+
+    final rawLifetimeMap = prefs.getString('dhikr_lifetime_map');
+    if (rawLifetimeMap != null) {
+      try {
+        final Map<String, dynamic> m = jsonDecode(rawLifetimeMap);
+        _dhikrLifetimeCounts =
+            m.map((k, v) => MapEntry(k, (v as num).toInt()));
+      } catch (_) {}
+    } else {
+      // Migrate legacy lifetime count if present
+      final legacyLifetime = prefs.getInt('lifetime_count') ?? 0;
+      if (legacyLifetime > 0 && _dhikrList.isNotEmpty) {
+        _dhikrLifetimeCounts[_dhikrList[_selectedDhikrIndex].id] =
+            legacyLifetime;
+      }
+    }
 
     final rawHistory = prefs.getString('weekly_history');
     if (rawHistory != null) {
@@ -739,20 +952,27 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         _weeklyHistory = map.map((k, v) => MapEntry(k, (v as num).toInt()));
       } catch (_) {}
     }
-    _todayCount = _weeklyHistory[_todayKey()] ?? 0;
 
+    _ensureDateRollover();
+    _weeklyHistory[_todayKey()] = _totalTodayAcrossAllDhikrs;
+
+    _selectedLangCode = prefs.getString('selected_lang_code') ?? 'en';
     final themeIdx = prefs.getInt('theme_mode') ?? 0;
-    _themeMode = AppThemeMode.values[themeIdx.clamp(0, AppThemeMode.values.length - 1)];
+    _themeMode =
+        AppThemeMode.values[themeIdx.clamp(0, AppThemeMode.values.length - 1)];
     _fontScale = prefs.getDouble('font_scale') ?? 1.0;
     _regionIndex =
         (prefs.getInt('region_index') ?? 0).clamp(0, kGlobalRegions.length - 1);
-    _manualTimeOffset = (prefs.getInt('manual_time_offset') ?? 0).clamp(-30, 30);
+    _manualTimeOffset =
+        (prefs.getInt('manual_time_offset') ?? 0).clamp(-30, 30);
     _hijriDayOffset = (prefs.getInt('hijri_day_offset') ?? 0).clamp(-2, 2);
 
     _notifSehriStart = prefs.getBool('notif_sehri_start') ?? false;
     _notifSehriEnd = prefs.getBool('notif_sehri_end') ?? false;
     _notifIftar = prefs.getBool('notif_iftar') ?? false;
     _notifForbidden = prefs.getBool('notif_forbidden') ?? true;
+
+    await _loadDuasForLanguage(_selectedLangCode);
 
     if (mounted) {
       setState(() {});
@@ -766,10 +986,15 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await prefs.setString(
         'dhikr_list', jsonEncode(_dhikrList.map((e) => e.toJson()).toList()));
     await prefs.setInt('selected_dhikr_index', _selectedDhikrIndex);
-    await prefs.setInt('session_count', _sessionCount);
-    await prefs.setInt('lifetime_count', _lifetimeCount);
+    await prefs.setString('last_active_date', _lastActiveDate);
+    await prefs.setString(
+        'dhikr_session_map', jsonEncode(_dhikrSessionCounts));
+    await prefs.setString('dhikr_today_map', jsonEncode(_dhikrTodayCounts));
+    await prefs.setString(
+        'dhikr_lifetime_map', jsonEncode(_dhikrLifetimeCounts));
     await prefs.setString('weekly_history', jsonEncode(_weeklyHistory));
 
+    await prefs.setString('selected_lang_code', _selectedLangCode);
     await prefs.setInt('theme_mode', _themeMode.index);
     await prefs.setDouble('font_scale', _fontScale);
     await prefs.setInt('region_index', _regionIndex);
@@ -783,6 +1008,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   void _refreshLiveStatusAndWidget() {
+    _ensureDateRollover();
+    final combinedToday = _totalTodayAcrossAllDhikrs;
+    _weeklyHistory[_todayKey()] = combinedToday;
+
     final status = SolarEngine.getLiveStatus(
       region: kGlobalRegions[_regionIndex],
       manualOffsetMinutes: _manualTimeOffset,
@@ -791,10 +1020,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _liveStatus = status;
-        _todayCount = _weeklyHistory[_todayKey()] ?? 0;
       });
     }
-    WidgetSyncService.sync(todayCount: _todayCount, status: status);
+    WidgetSyncService.sync(
+        totalTodayAllDhikrs: combinedToday, status: status);
   }
 
   void _rescheduleNotifications() {
@@ -809,42 +1038,46 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   void _incrementCounter() {
+    _ensureDateRollover();
     final currentDhikr = _dhikrList[_selectedDhikrIndex];
-    setState(() {
-      if (_sessionCount >= currentDhikr.target) {
-        _sessionCount = 1;
-      } else {
-        _sessionCount++;
-      }
+    final String dId = currentDhikr.id;
 
-      if (_sessionCount == currentDhikr.target) {
+    setState(() {
+      final int prevSession = _dhikrSessionCounts[dId] ?? 0;
+      final int nextSession =
+          prevSession >= currentDhikr.target ? 1 : prevSession + 1;
+      _dhikrSessionCounts[dId] = nextSession;
+
+      if (nextSession == currentDhikr.target) {
         HapticFeedback.heavyImpact();
       } else {
         HapticFeedback.lightImpact();
       }
 
-      _lifetimeCount++;
-      final key = _todayKey();
-      _todayCount = (_weeklyHistory[key] ?? 0) + 1;
-      _weeklyHistory[key] = _todayCount;
+      _dhikrTodayCounts[dId] = (_dhikrTodayCounts[dId] ?? 0) + 1;
+      _dhikrLifetimeCounts[dId] = (_dhikrLifetimeCounts[dId] ?? 0) + 1;
+      _weeklyHistory[_todayKey()] = _totalTodayAcrossAllDhikrs;
     });
 
     _saveAll();
-    WidgetSyncService.sync(todayCount: _todayCount, status: _liveStatus);
+    WidgetSyncService.sync(
+        totalTodayAllDhikrs: _totalTodayAcrossAllDhikrs, status: _liveStatus);
   }
 
-  void _resetSession() {
+  void _resetCurrentSession() {
     HapticFeedback.mediumImpact();
+    final dId = _dhikrList[_selectedDhikrIndex].id;
     setState(() {
-      _sessionCount = 0;
+      _dhikrSessionCounts[dId] = 0;
     });
     _saveAll();
   }
 
-  void _resetLifetime() {
+  void _resetCurrentDhikrLifetime() {
     HapticFeedback.heavyImpact();
+    final dId = _dhikrList[_selectedDhikrIndex].id;
     setState(() {
-      _lifetimeCount = 0;
+      _dhikrLifetimeCounts[dId] = 0;
     });
     _saveAll();
   }
@@ -854,7 +1087,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     setState(() {
       _selectedDhikrIndex =
           (_selectedDhikrIndex + delta + _dhikrList.length) % _dhikrList.length;
-      _sessionCount = 0;
     });
     _saveAll();
   }
@@ -881,14 +1113,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     }
   }
 
-  Color get _primaryText =>
-      _themeMode == AppThemeMode.light ? const Color(0xFF111827) : const Color(0xFFF8FAFC);
+  Color get _primaryText => _themeMode == AppThemeMode.light
+      ? const Color(0xFF111827)
+      : const Color(0xFFF8FAFC);
 
-  Color get _secondaryText =>
-      _themeMode == AppThemeMode.light ? const Color(0xFF6B7280) : const Color(0xFF94A3B8);
+  Color get _secondaryText => _themeMode == AppThemeMode.light
+      ? const Color(0xFF6B7280)
+      : const Color(0xFF94A3B8);
 
-  Color get _accentEmerald =>
-      _themeMode == AppThemeMode.light ? const Color(0xFF059669) : const Color(0xFF34D399);
+  Color get _accentEmerald => _themeMode == AppThemeMode.light
+      ? const Color(0xFF059669)
+      : const Color(0xFF34D399);
 
   @override
   Widget build(BuildContext context) {
@@ -914,10 +1149,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   // ==========================================================================
 
   Widget _buildHomeScreen() {
+    _ensureDateRollover();
     final currentDhikr = _dhikrList[_selectedDhikrIndex];
-    final double progress =
-        currentDhikr.target > 0 ? (_sessionCount / currentDhikr.target).clamp(0.0, 1.0) : 0.0;
-    final bool isTargetHit = _sessionCount >= currentDhikr.target;
+    final String dId = currentDhikr.id;
+    final int currentSession = _dhikrSessionCounts[dId] ?? 0;
+    final int currentDhikrToday = _dhikrTodayCounts[dId] ?? 0;
+    final int currentDhikrTotal = _dhikrLifetimeCounts[dId] ?? 0;
+
+    final double progress = currentDhikr.target > 0
+        ? (currentSession / currentDhikr.target).clamp(0.0, 1.0)
+        : 0.0;
+    final bool isTargetHit = currentSession >= currentDhikr.target;
 
     return Builder(
       builder: (navContext) => Scaffold(
@@ -927,16 +1169,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             behavior: HitTestBehavior.opaque,
             onTap: _incrementCounter,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               child: Column(
                 children: [
+                  // TOP BAR WITH 3-LINE MENU ICON (☰)
                   Row(
                     children: [
                       Text(
                         'Tasbih',
                         style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
                           color: _primaryText,
                           letterSpacing: -0.5,
                         ),
@@ -944,14 +1187,16 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: _cardColor,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
+                              width: 1.5,
                               color: _liveStatus.isForbidden
-                                  ? const Color(0xFFFB7185).withOpacity(0.5)
-                                  : _secondaryText.withOpacity(0.18),
+                                  ? const Color(0xFFFB7185).withOpacity(0.6)
+                                  : _secondaryText.withOpacity(0.25),
                             ),
                           ),
                           child: Column(
@@ -963,7 +1208,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   color: _liveStatus.isForbidden
                                       ? const Color(0xFFFB7185)
                                       : _accentEmerald,
@@ -975,6 +1220,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10,
+                                  fontWeight: FontWeight.w600,
                                   color: _secondaryText,
                                 ),
                               ),
@@ -983,29 +1229,46 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Settings',
-                        onPressed: () {
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
                           Navigator.of(navContext).push(
                             MaterialPageRoute(
-                              builder: (_) => _buildSettingsPage(),
+                              builder: (_) => _buildMenuPage(),
                             ),
                           );
                         },
-                        icon: Icon(Icons.settings_rounded, color: _primaryText, size: 26),
+                        child: Container(
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: _cardColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              width: 1.5,
+                              color: _secondaryText.withOpacity(0.25),
+                            ),
+                          ),
+                          child: Icon(Icons.menu_rounded,
+                              color: _primaryText, size: 26),
+                        ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
+                  // COMPACT DHIKR CARD WITH 1.5PX BORDER
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 16),
                     decoration: BoxDecoration(
                       color: _cardColor,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _secondaryText.withOpacity(0.15)),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        width: 1.5,
+                        color: _secondaryText.withOpacity(0.22),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1018,28 +1281,29 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 15 * _fontScale,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   color: _accentEmerald,
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Text(
                                 currentDhikr.arabic,
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
                                 style: TextStyle(
-                                  fontSize: 30 * _fontScale,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.45,
+                                  fontSize: 28 * _fontScale,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.4,
                                   color: _primaryText,
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               Text(
                                 currentDhikr.meaning,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 13.5 * _fontScale,
+                                  fontSize: 13 * _fontScale,
+                                  fontWeight: FontWeight.w600,
                                   color: _secondaryText,
                                 ),
                               ),
@@ -1054,16 +1318,16 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               borderRadius: BorderRadius.circular(20),
                               onTap: () => _switchDhikr(-1),
                               child: Padding(
-                                padding: const EdgeInsets.all(8.0),
+                                padding: const EdgeInsets.all(6.0),
                                 child: Icon(Icons.keyboard_arrow_up_rounded,
-                                    color: _secondaryText, size: 28),
+                                    color: _primaryText, size: 28),
                               ),
                             ),
                             Text(
                               '${_selectedDhikrIndex + 1}/${_dhikrList.length}',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
                                 color: _secondaryText,
                               ),
                             ),
@@ -1071,9 +1335,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               borderRadius: BorderRadius.circular(20),
                               onTap: () => _switchDhikr(1),
                               child: Padding(
-                                padding: const EdgeInsets.all(8.0),
+                                padding: const EdgeInsets.all(6.0),
                                 child: Icon(Icons.keyboard_arrow_down_rounded,
-                                    color: _secondaryText, size: 28),
+                                    color: _primaryText, size: 28),
                               ),
                             ),
                           ],
@@ -1082,20 +1346,23 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
+                  // CIRCULAR COUNTER RING
                   Expanded(
                     child: Center(
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
                           SizedBox(
-                            width: 230,
-                            height: 230,
+                            width: 225,
+                            height: 225,
                             child: CircularProgressIndicator(
                               value: progress,
                               strokeWidth: 10,
                               backgroundColor: _secondaryText.withOpacity(0.15),
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                isTargetHit ? const Color(0xFFFBBF24) : _accentEmerald,
+                                isTargetHit
+                                    ? const Color(0xFFFBBF24)
+                                    : _accentEmerald,
                               ),
                               strokeCap: StrokeCap.round,
                             ),
@@ -1104,10 +1371,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '$_sessionCount',
+                                '$currentSession',
                                 style: TextStyle(
                                   fontSize: 64,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w900,
                                   color: _primaryText,
                                   height: 1.05,
                                 ),
@@ -1119,7 +1386,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                     : 'Target: ${currentDhikr.target}',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: isTargetHit
                                       ? const Color(0xFFFBBF24)
                                       : _secondaryText,
@@ -1132,53 +1399,47 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
+                  // BOTTOM CONTROLS: COMPACT ↻ ICON & PER-DHIKR TODAY / TOTAL
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       InkWell(
                         borderRadius: BorderRadius.circular(24),
-                        onTap: _resetSession,
+                        onTap: _resetCurrentSession,
                         child: Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: _cardColor,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: _secondaryText.withOpacity(0.18)),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              width: 1.5,
+                              color: _secondaryText.withOpacity(0.28),
+                            ),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.refresh_rounded,
-                                  size: 18, color: _secondaryText),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Reset',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: _primaryText,
-                                ),
-                              ),
-                            ],
-                          ),
+                          child: Icon(Icons.refresh_rounded,
+                              size: 22, color: _primaryText),
                         ),
                       ),
                       InkWell(
                         borderRadius: BorderRadius.circular(24),
-                        onTap: () => _confirmResetTotal(navContext),
+                        onTap: () => _confirmResetDhikrTotal(
+                            navContext, currentDhikr.title, currentDhikrTotal),
                         child: Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 11),
                           decoration: BoxDecoration(
                             color: _cardColor,
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: _accentEmerald.withOpacity(0.35)),
+                            border: Border.all(
+                              width: 1.5,
+                              color: _accentEmerald.withOpacity(0.45),
+                            ),
                           ),
                           child: Text(
-                            'Today: $_todayCount  •  Total: $_lifetimeCount',
+                            'Today: $currentDhikrToday  •  Total: $currentDhikrTotal',
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
                               color: _accentEmerald,
                             ),
                           ),
@@ -1196,27 +1457,37 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     );
   }
 
-  void _confirmResetTotal(BuildContext ctx) {
+  void _confirmResetDhikrTotal(
+      BuildContext ctx, String dhikrTitle, int currentTotal) {
     showDialog(
       context: ctx,
       builder: (dCtx) => AlertDialog(
         backgroundColor: _cardColor,
-        title: Text('Reset Lifetime Total?', style: TextStyle(color: _primaryText)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(width: 1.5, color: _secondaryText.withOpacity(0.25)),
+        ),
+        title: Text('Reset "$dhikrTitle" Total?',
+            style: TextStyle(color: _primaryText, fontWeight: FontWeight.w800)),
         content: Text(
-          'This will reset your lifetime counter ($_lifetimeCount) back to 0.',
-          style: TextStyle(color: _secondaryText),
+          'This will reset the permanent total for "$dhikrTitle" ($currentTotal) back to 0. Other Dhikr totals will remain unchanged.',
+          style: TextStyle(color: _secondaryText, fontWeight: FontWeight.w600),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dCtx),
-            child: Text('Cancel', style: TextStyle(color: _secondaryText)),
+            child: Text('Cancel',
+                style: TextStyle(
+                    color: _secondaryText, fontWeight: FontWeight.w700)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(dCtx);
-              _resetLifetime();
+              _resetCurrentDhikrLifetime();
             },
-            child: const Text('Reset', style: TextStyle(color: Color(0xFFFB7185))),
+            child: const Text('Reset',
+                style: TextStyle(
+                    color: Color(0xFFFB7185), fontWeight: FontWeight.w800)),
           ),
         ],
       ),
@@ -1224,15 +1495,19 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // SETTINGS PAGE
+  // 3-LINE MENU & SETTINGS PAGE (BOLD TYPOGRAPHY + DAILY DUAS + 12 LANGUAGES)
   // ==========================================================================
 
-  Widget _buildSettingsPage() {
+  Widget _buildMenuPage() {
     return StatefulBuilder(
       builder: (ctx, setModalState) {
         final region = kGlobalRegions[_regionIndex];
-        final todaySolar =
-            SolarEngine.calculate(SolarEngine.nowInRegion(region), region, _manualTimeOffset);
+        final todaySolar = SolarEngine.calculate(
+            SolarEngine.nowInRegion(region), region, _manualTimeOffset);
+        final activeLang = kSupportedLanguages.firstWhere(
+          (l) => l.code == _selectedLangCode,
+          orElse: () => kSupportedLanguages[1],
+        );
 
         void updateSetting(VoidCallback fn) {
           setState(fn);
@@ -1246,22 +1521,99 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           appBar: AppBar(
             backgroundColor: _bgColor,
             elevation: 0,
-            title: Text('Settings',
-                style: TextStyle(color: _primaryText, fontWeight: FontWeight.w700)),
+            title: Text('Menu',
+                style: TextStyle(
+                    color: _primaryText,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900)),
             iconTheme: IconThemeData(color: _primaryText),
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // 1. DAILY DUAS & LANGUAGE SELECTOR (TOP PRIORITY)
+              _sectionHeader('Daily Duas & Language'),
+              _settingsCard(
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 6),
+                      leading: Icon(Icons.menu_book_rounded,
+                          color: _accentEmerald, size: 28),
+                      title: Text('Daily Duas (115)',
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800)),
+                      subtitle: Text(
+                          'Read authentic Duas in ${activeLang.nativeName}',
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600)),
+                      trailing: Icon(Icons.chevron_right_rounded,
+                          color: _primaryText, size: 26),
+                      onTap: () {
+                        Navigator.push(
+                          ctx,
+                          MaterialPageRoute(
+                            builder: (_) => _buildDailyDuasPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    Divider(
+                        height: 1,
+                        thickness: 1.5,
+                        color: _secondaryText.withOpacity(0.15)),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 6),
+                      leading: Icon(Icons.translate_rounded,
+                          color: _accentEmerald, size: 26),
+                      title: Text('Dua Language',
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800)),
+                      subtitle: Text(activeLang.nativeName,
+                          style: TextStyle(
+                              color: _accentEmerald,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800)),
+                      trailing: Icon(Icons.expand_more_rounded,
+                          color: _primaryText, size: 26),
+                      onTap: () => _openLanguagePicker(ctx, () {
+                        setModalState(() {});
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // 2. DHIKR COLLECTION
               _sectionHeader('Dhikr Collection'),
               _settingsCard(
                 child: ListTile(
-                  leading: Icon(Icons.format_list_bulleted_rounded, color: _accentEmerald),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: Icon(Icons.format_list_bulleted_rounded,
+                      color: _accentEmerald, size: 26),
                   title: Text('Manage Dhikr List (${_dhikrList.length})',
-                      style: TextStyle(color: _primaryText, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          color: _primaryText,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800)),
                   subtitle: Text('Add, edit, or delete custom Dhikr items',
-                      style: TextStyle(color: _secondaryText, fontSize: 12.5)),
-                  trailing: Icon(Icons.chevron_right_rounded, color: _secondaryText),
+                      style: TextStyle(
+                          color: _secondaryText,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600)),
+                  trailing: Icon(Icons.chevron_right_rounded,
+                      color: _primaryText, size: 26),
                   onTap: () async {
                     await Navigator.push(
                       ctx,
@@ -1276,10 +1628,11 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
+              // 3. LOCATION & SOLAR SYNC
               _sectionHeader('Location, Timezone & Solar Sync'),
               _settingsCard(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1290,7 +1643,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         }),
                         child: Row(
                           children: [
-                            Icon(Icons.public_rounded, color: _accentEmerald),
+                            Icon(Icons.public_rounded,
+                                color: _accentEmerald, size: 26),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -1299,26 +1653,32 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                   Text(region.name,
                                       style: TextStyle(
                                           color: _primaryText,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15)),
-                                  Text('${region.timezone} (${region.utcLabel})',
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15.5)),
+                                  Text(
+                                      '${region.timezone} (${region.utcLabel})',
                                       style: TextStyle(
-                                          color: _secondaryText, fontSize: 12)),
+                                          color: _secondaryText,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12.5)),
                                 ],
                               ),
                             ),
-                            Icon(Icons.search_rounded, color: _accentEmerald),
+                            Icon(Icons.search_rounded,
+                                color: _accentEmerald, size: 24),
                           ],
                         ),
                       ),
-                      const Divider(height: 22),
-
+                      const Divider(height: 24, thickness: 1.5),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: _accentEmerald.withOpacity(0.10),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              width: 1.5,
+                              color: _accentEmerald.withOpacity(0.35)),
                         ),
                         child: Column(
                           children: [
@@ -1326,88 +1686,98 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               'Sehri Ends: ${SolarEngine.formatMinutes12h(todaySolar.sehriEndMin)}  •  Fajr: ${SolarEngine.formatMinutes12h(todaySolar.fajrStartMin)}',
                               style: TextStyle(
                                   color: _primaryText,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Iftar / Sunset: ${SolarEngine.formatMinutes12h(todaySolar.sunsetMin)}',
                               style: TextStyle(
                                   color: _accentEmerald,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 12),
-
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text('Local Mosque Offset',
                                 style: TextStyle(
-                                    color: _primaryText, fontWeight: FontWeight.w600)),
+                                    color: _primaryText,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700)),
                           ),
                           Row(
                             children: [
                               IconButton(
                                 onPressed: _manualTimeOffset > -30
                                     ? () {
-                                        updateSetting(() => _manualTimeOffset--);
+                                        updateSetting(
+                                            () => _manualTimeOffset--);
                                         _rescheduleNotifications();
                                       }
                                     : null,
-                                icon: const Icon(Icons.remove_circle_outline_rounded),
+                                icon: const Icon(
+                                    Icons.remove_circle_outline_rounded),
                               ),
                               Text(
                                 '${_manualTimeOffset >= 0 ? '+' : ''}$_manualTimeOffset min',
                                 style: TextStyle(
                                     color: _accentEmerald,
-                                    fontWeight: FontWeight.w700),
+                                    fontWeight: FontWeight.w800),
                               ),
                               IconButton(
                                 onPressed: _manualTimeOffset < 30
                                     ? () {
-                                        updateSetting(() => _manualTimeOffset++);
+                                        updateSetting(
+                                            () => _manualTimeOffset++);
                                         _rescheduleNotifications();
                                       }
                                     : null,
-                                icon: const Icon(Icons.add_circle_outline_rounded),
+                                icon:
+                                    const Icon(Icons.add_circle_outline_rounded),
                               ),
                             ],
                           ),
                         ],
                       ),
-
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text('Hijri Moon Sighting',
                                 style: TextStyle(
-                                    color: _primaryText, fontWeight: FontWeight.w600)),
+                                    color: _primaryText,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700)),
                           ),
                           Row(
                             children: [
                               IconButton(
                                 onPressed: _hijriDayOffset > -2
-                                    ? () => updateSetting(() => _hijriDayOffset--)
+                                    ? () => updateSetting(
+                                        () => _hijriDayOffset--)
                                     : null,
-                                icon: const Icon(Icons.remove_circle_outline_rounded),
+                                icon: const Icon(
+                                    Icons.remove_circle_outline_rounded),
                               ),
                               Text(
                                 '${_hijriDayOffset >= 0 ? '+' : ''}$_hijriDayOffset d',
                                 style: TextStyle(
                                     color: _accentEmerald,
-                                    fontWeight: FontWeight.w700),
+                                    fontWeight: FontWeight.w800),
                               ),
                               IconButton(
                                 onPressed: _hijriDayOffset < 2
-                                    ? () => updateSetting(() => _hijriDayOffset++)
+                                    ? () => updateSetting(
+                                        () => _hijriDayOffset++)
                                     : null,
-                                icon: const Icon(Icons.add_circle_outline_rounded),
+                                icon:
+                                    const Icon(Icons.add_circle_outline_rounded),
                               ),
                             ],
                           ),
@@ -1420,6 +1790,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
+              // 4. SMART NOTIFICATIONS
               _sectionHeader('Smart Notifications'),
               _settingsCard(
                 child: Column(
@@ -1427,48 +1798,81 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     SwitchListTile(
                       activeColor: _accentEmerald,
                       title: Text('Sehri Start Reminder',
-                          style: TextStyle(color: _primaryText, fontSize: 14.5)),
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
                       subtitle: Text('60 mins before Sehri ends',
-                          style: TextStyle(color: _secondaryText, fontSize: 12)),
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
                       value: _notifSehriStart,
                       onChanged: (v) {
                         updateSetting(() => _notifSehriStart = v);
                         _rescheduleNotifications();
                       },
                     ),
-                    Divider(height: 1, color: _secondaryText.withOpacity(0.12)),
+                    Divider(
+                        height: 1,
+                        thickness: 1.5,
+                        color: _secondaryText.withOpacity(0.12)),
                     SwitchListTile(
                       activeColor: _accentEmerald,
                       title: Text('Sehri Ending Warning',
-                          style: TextStyle(color: _primaryText, fontSize: 14.5)),
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
                       subtitle: Text('20 mins before Sehri ends',
-                          style: TextStyle(color: _secondaryText, fontSize: 12)),
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
                       value: _notifSehriEnd,
                       onChanged: (v) {
                         updateSetting(() => _notifSehriEnd = v);
                         _rescheduleNotifications();
                       },
                     ),
-                    Divider(height: 1, color: _secondaryText.withOpacity(0.12)),
+                    Divider(
+                        height: 1,
+                        thickness: 1.5,
+                        color: _secondaryText.withOpacity(0.12)),
                     SwitchListTile(
                       activeColor: _accentEmerald,
                       title: Text('Iftar / Sunset Alert',
-                          style: TextStyle(color: _primaryText, fontSize: 14.5)),
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
                       subtitle: Text('Exact sunset time in selected timezone',
-                          style: TextStyle(color: _secondaryText, fontSize: 12)),
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
                       value: _notifIftar,
                       onChanged: (v) {
                         updateSetting(() => _notifIftar = v);
                         _rescheduleNotifications();
                       },
                     ),
-                    Divider(height: 1, color: _secondaryText.withOpacity(0.12)),
+                    Divider(
+                        height: 1,
+                        thickness: 1.5,
+                        color: _secondaryText.withOpacity(0.12)),
                     SwitchListTile(
                       activeColor: _accentEmerald,
                       title: Text('Forbidden Salah Times',
-                          style: TextStyle(color: _primaryText, fontSize: 14.5)),
+                          style: TextStyle(
+                              color: _primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
                       subtitle: Text('Sunrise, Zawwal (Midday) & Sunset alerts',
-                          style: TextStyle(color: _secondaryText, fontSize: 12)),
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
                       value: _notifForbidden,
                       onChanged: (v) {
                         updateSetting(() => _notifForbidden = v);
@@ -1481,24 +1885,29 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
+              // 5. APPEARANCE & FONT SCALING
               _sectionHeader('Appearance & Font Scaling'),
               _settingsCard(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('App Theme',
                           style: TextStyle(
-                              color: _primaryText, fontWeight: FontWeight.w600)),
+                              color: _primaryText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800)),
                       const SizedBox(height: 10),
                       Row(
                         children: [
                           _themeChip('Dark', AppThemeMode.dark, updateSetting),
                           const SizedBox(width: 8),
-                          _themeChip('Light', AppThemeMode.light, updateSetting),
+                          _themeChip(
+                              'Light', AppThemeMode.light, updateSetting),
                           const SizedBox(width: 8),
-                          _themeChip('AMOLED', AppThemeMode.amoled, updateSetting),
+                          _themeChip(
+                              'AMOLED', AppThemeMode.amoled, updateSetting),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -1507,10 +1916,13 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         children: [
                           Text('Arabic & Text Size',
                               style: TextStyle(
-                                  color: _primaryText, fontWeight: FontWeight.w600)),
+                                  color: _primaryText,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800)),
                           Text('${(_fontScale * 100).round()}%',
                               style: TextStyle(
-                                  color: _accentEmerald, fontWeight: FontWeight.w700)),
+                                  color: _accentEmerald,
+                                  fontWeight: FontWeight.w800)),
                         ],
                       ),
                       Slider(
@@ -1528,7 +1940,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              _sectionHeader('Last 7 Days Progress'),
+              // 6. LAST 7 DAYS PROGRESS (SYNCED WITH COMBINED DAILY TOTALS)
+              _sectionHeader('Last 7 Days Progress (All Dhikrs)'),
               _settingsCard(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -1538,6 +1951,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
+              // 7. ABOUT TASBIH
               _sectionHeader('About Tasbih'),
               _settingsCard(
                 child: Padding(
@@ -1550,7 +1964,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         decoration: BoxDecoration(
                           color: _accentEmerald.withOpacity(0.10),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _accentEmerald.withOpacity(0.3)),
+                          border: Border.all(
+                              width: 1.5,
+                              color: _accentEmerald.withOpacity(0.35)),
                         ),
                         child: Column(
                           children: [
@@ -1560,7 +1976,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               textDirection: TextDirection.rtl,
                               style: TextStyle(
                                 fontSize: 20,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                                 color: _primaryText,
                               ),
                             ),
@@ -1570,6 +1986,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
                                 fontStyle: FontStyle.italic,
                                 color: _secondaryText,
                               ),
@@ -1581,8 +1998,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       Text(
                         'Developed by AHM',
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
                           color: _primaryText,
                         ),
                       ),
@@ -1590,18 +2007,28 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       Text(
                         'Please remember the developer in your sincere Duas.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: _secondaryText),
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: _secondaryText),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(width: 1.5, color: _accentEmerald),
+                        ),
                         onPressed: () async {
-                          final uri = Uri.parse('https://www.facebook.com/ahm.79316');
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          final uri =
+                              Uri.parse('https://www.facebook.com/ahm.79316');
+                          await launchUrl(uri,
+                              mode: LaunchMode.externalApplication);
                         },
                         icon: Icon(Icons.open_in_new_rounded,
                             size: 16, color: _accentEmerald),
                         label: Text('Connect on Facebook',
-                            style: TextStyle(color: _accentEmerald)),
+                            style: TextStyle(
+                                color: _accentEmerald,
+                                fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),
@@ -1615,14 +2042,376 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     );
   }
 
+  // ==========================================================================
+  // 12-LANGUAGE PICKER & DAILY DUAS READER (RTL + LTR SUPPORTED)
+  // ==========================================================================
+
+  void _openLanguagePicker(BuildContext ctx, VoidCallback onChanged) {
+    showModalBottomSheet(
+      context: ctx,
+      isScrollControlled: true,
+      backgroundColor: _cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SizedBox(
+        height: MediaQuery.of(sheetCtx).size.height * 0.72,
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(
+                color: _secondaryText.withOpacity(0.35),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Select Dua Language (12 Languages)',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: _primaryText,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                itemCount: kSupportedLanguages.length,
+                separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    thickness: 1.5,
+                    color: _secondaryText.withOpacity(0.12)),
+                itemBuilder: (_, idx) {
+                  final lang = kSupportedLanguages[idx];
+                  final isSelected = lang.code == _selectedLangCode;
+                  return ListTile(
+                    title: Text(
+                      lang.nativeName,
+                      textDirection:
+                          lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected ? _accentEmerald : _primaryText,
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? Icon(Icons.check_circle_rounded,
+                            color: _accentEmerald, size: 24)
+                        : null,
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      setState(() {
+                        _selectedLangCode = lang.code;
+                      });
+                      await _saveAll();
+                      await _loadDuasForLanguage(lang.code);
+                      onChanged();
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDailyDuasPage() {
+    String selectedCategory = 'All';
+    String searchQuery = '';
+
+    return StatefulBuilder(
+      builder: (ctx, setDuaState) {
+        final activeLang = kSupportedLanguages.firstWhere(
+          (l) => l.code == _selectedLangCode,
+          orElse: () => kSupportedLanguages[1],
+        );
+
+        final List<String> categories = [
+          'All',
+          ...{for (final d in _loadedDuas) d.category}
+        ];
+        if (!categories.contains(selectedCategory)) {
+          selectedCategory = 'All';
+        }
+
+        final filteredDuas = _loadedDuas.where((d) {
+          final matchesCat =
+              selectedCategory == 'All' || d.category == selectedCategory;
+          final q = searchQuery.toLowerCase();
+          final matchesSearch = q.isEmpty ||
+              d.title.toLowerCase().contains(q) ||
+              d.translation.toLowerCase().contains(q) ||
+              d.arabic.contains(searchQuery);
+          return matchesCat && matchesSearch;
+        }).toList();
+
+        return Scaffold(
+          backgroundColor: _bgColor,
+          appBar: AppBar(
+            backgroundColor: _bgColor,
+            elevation: 0,
+            title: Text('Daily Duas',
+                style: TextStyle(
+                    color: _primaryText,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900)),
+            iconTheme: IconThemeData(color: _primaryText),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: ActionChip(
+                  backgroundColor: _cardColor,
+                  side: BorderSide(width: 1.5, color: _accentEmerald),
+                  avatar: Icon(Icons.translate_rounded,
+                      size: 16, color: _accentEmerald),
+                  label: Text(
+                    activeLang.nativeName,
+                    style: TextStyle(
+                      color: _accentEmerald,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  onPressed: () => _openLanguagePicker(ctx, () {
+                    setDuaState(() {
+                      selectedCategory = 'All';
+                    });
+                  }),
+                ),
+              ),
+            ],
+          ),
+          body: _duasLoading
+              ? Center(
+                  child: CircularProgressIndicator(color: _accentEmerald),
+                )
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                      child: TextField(
+                        style: TextStyle(
+                            color: _primaryText, fontWeight: FontWeight.w600),
+                        decoration: InputDecoration(
+                          hintText: 'Search 115 Duas...',
+                          hintStyle: TextStyle(
+                              color: _secondaryText,
+                              fontWeight: FontWeight.w600),
+                          prefixIcon:
+                              Icon(Icons.search_rounded, color: _accentEmerald),
+                          filled: true,
+                          fillColor: _cardColor,
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                                width: 1.5,
+                                color: _secondaryText.withOpacity(0.22)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide:
+                                BorderSide(width: 1.5, color: _accentEmerald),
+                          ),
+                        ),
+                        onChanged: (v) => setDuaState(() => searchQuery = v),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 42,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: categories.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, idx) {
+                          final cat = categories[idx];
+                          final isSel = cat == selectedCategory;
+                          return ChoiceChip(
+                            label: Text(
+                              cat,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: isSel ? Colors.black : _primaryText,
+                              ),
+                            ),
+                            selected: isSel,
+                            selectedColor: _accentEmerald,
+                            backgroundColor: _cardColor,
+                            side: BorderSide(
+                              width: 1.5,
+                              color: isSel
+                                  ? _accentEmerald
+                                  : _secondaryText.withOpacity(0.25),
+                            ),
+                            onSelected: (_) =>
+                                setDuaState(() => selectedCategory = cat),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: filteredDuas.length,
+                        itemBuilder: (_, idx) {
+                          final dua = filteredDuas[idx];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: _cardColor,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                width: 1.5,
+                                color: _secondaryText.withOpacity(0.22),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: activeLang.isRtl
+                                  ? CrossAxisAlignment.end
+                                  : CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: _accentEmerald.withOpacity(0.14),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        '#${dua.id} • ${dua.category}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: _accentEmerald,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Copy Dua',
+                                      icon: Icon(Icons.copy_rounded,
+                                          size: 19, color: _secondaryText),
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text:
+                                                '${dua.title}\n${dua.arabic}\n${dua.translation} (${dua.reference})'));
+                                        ScaffoldMessenger.of(ctx).showSnackBar(
+                                          SnackBar(
+                                            content: const Text(
+                                                'Dua copied to clipboard'),
+                                            backgroundColor: _accentEmerald,
+                                            duration:
+                                                const Duration(seconds: 1),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    dua.title,
+                                    textDirection: activeLang.isRtl
+                                        ? TextDirection.rtl
+                                        : TextDirection.ltr,
+                                    style: TextStyle(
+                                      fontSize: 16 * _fontScale,
+                                      fontWeight: FontWeight.w800,
+                                      color: _primaryText,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: _bgColor,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                        width: 1.5,
+                                        color:
+                                            _secondaryText.withOpacity(0.15)),
+                                  ),
+                                  child: Text(
+                                    dua.arabic,
+                                    textAlign: TextAlign.right,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(
+                                      fontSize: 22 * _fontScale,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.65,
+                                      color: _primaryText,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    dua.translation,
+                                    textDirection: activeLang.isRtl
+                                        ? TextDirection.rtl
+                                        : TextDirection.ltr,
+                                    style: TextStyle(
+                                      fontSize: 14.5 * _fontScale,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.5,
+                                      color: _primaryText.withOpacity(0.9),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    dua.reference,
+                                    textDirection: activeLang.isRtl
+                                        ? TextDirection.rtl
+                                        : TextDirection.ltr,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: _accentEmerald,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
   Widget _sectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title.toUpperCase(),
         style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
           letterSpacing: 1.0,
           color: _secondaryText,
         ),
@@ -1635,14 +2424,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _secondaryText.withOpacity(0.15)),
+        border: Border.all(
+          width: 1.5,
+          color: _secondaryText.withOpacity(0.22),
+        ),
       ),
       child: child,
     );
   }
 
-  Widget _themeChip(
-      String label, AppThemeMode mode, void Function(VoidCallback) updateSetting) {
+  Widget _themeChip(String label, AppThemeMode mode,
+      void Function(VoidCallback) updateSetting) {
     final selected = _themeMode == mode;
     return Expanded(
       child: InkWell(
@@ -1654,15 +2446,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             color: selected ? _accentEmerald : _bgColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? _accentEmerald : _secondaryText.withOpacity(0.25),
+              width: 1.5,
+              color:
+                  selected ? _accentEmerald : _secondaryText.withOpacity(0.28),
             ),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
               color: selected ? Colors.black : _primaryText,
             ),
           ),
@@ -1696,8 +2490,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             Text(
               '$count',
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
                 color: isToday ? _accentEmerald : _secondaryText,
               ),
             ),
@@ -1706,7 +2500,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
               width: 24,
               height: barHeight,
               decoration: BoxDecoration(
-                color: isToday ? _accentEmerald : _accentEmerald.withOpacity(0.35),
+                color:
+                    isToday ? _accentEmerald : _accentEmerald.withOpacity(0.35),
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -1714,8 +2509,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             Text(
               DateFormat('E').format(d),
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 11.5,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
                 color: isToday ? _primaryText : _secondaryText,
               ),
             ),
@@ -1744,8 +2539,12 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
               .asMap()
               .entries
               .where((entry) =>
-                  entry.value.name.toLowerCase().contains(query.toLowerCase()) ||
-                  entry.value.timezone.toLowerCase().contains(query.toLowerCase()))
+                  entry.value.name
+                      .toLowerCase()
+                      .contains(query.toLowerCase()) ||
+                  entry.value.timezone
+                      .toLowerCase()
+                      .contains(query.toLowerCase()))
               .toList();
 
           return SizedBox(
@@ -1765,11 +2564,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                   padding: const EdgeInsets.all(16),
                   child: TextField(
                     autofocus: true,
-                    style: TextStyle(color: _primaryText),
+                    style: TextStyle(
+                        color: _primaryText, fontWeight: FontWeight.w600),
                     decoration: InputDecoration(
-                      hintText: 'Search Makkah, Madinah, Dhaka, Kolkata, London...',
+                      hintText:
+                          'Search Makkah, Madinah, Dhaka, Kolkata, London...',
                       hintStyle: TextStyle(color: _secondaryText, fontSize: 13.5),
-                      prefixIcon: Icon(Icons.search_rounded, color: _accentEmerald),
+                      prefixIcon:
+                          Icon(Icons.search_rounded, color: _accentEmerald),
                       filled: true,
                       fillColor: _bgColor,
                       border: OutlineInputBorder(
@@ -1783,8 +2585,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 Expanded(
                   child: ListView.separated(
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) =>
-                        Divider(height: 1, color: _secondaryText.withOpacity(0.1)),
+                    separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        thickness: 1.5,
+                        color: _secondaryText.withOpacity(0.1)),
                     itemBuilder: (_, idx) {
                       final entry = filtered[idx];
                       final isSelected = entry.key == _regionIndex;
@@ -1793,16 +2597,19 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           entry.value.name,
                           style: TextStyle(
                             color: isSelected ? _accentEmerald : _primaryText,
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         subtitle: Text(
                           '${entry.value.timezone} • ${entry.value.utcLabel}',
-                          style: TextStyle(color: _secondaryText, fontSize: 12),
+                          style: TextStyle(
+                              color: _secondaryText,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12),
                         ),
                         trailing: isSelected
-                            ? Icon(Icons.check_circle_rounded, color: _accentEmerald)
+                            ? Icon(Icons.check_circle_rounded,
+                                color: _accentEmerald)
                             : null,
                         onTap: () {
                           setState(() {
@@ -1838,15 +2645,18 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             backgroundColor: _bgColor,
             elevation: 0,
             title: Text('Dhikr Collection',
-                style: TextStyle(color: _primaryText, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    color: _primaryText, fontWeight: FontWeight.w900)),
             iconTheme: IconThemeData(color: _primaryText),
           ),
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: _accentEmerald,
             foregroundColor: Colors.black,
-            onPressed: () => _openDhikrEditor(ctx, null, () => setMgrState(() {})),
+            onPressed: () =>
+                _openDhikrEditor(ctx, null, () => setMgrState(() {})),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Dhikr', style: TextStyle(fontWeight: FontWeight.w700)),
+            label: const Text('Add Dhikr',
+                style: TextStyle(fontWeight: FontWeight.w800)),
           ),
           body: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
@@ -1854,22 +2664,25 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             itemBuilder: (_, idx) {
               final item = _dhikrList[idx];
               final isSelected = idx == _selectedDhikrIndex;
+              final itemToday = _dhikrTodayCounts[item.id] ?? 0;
+              final itemTotal = _dhikrLifetimeCounts[item.id] ?? 0;
+
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
                   color: _cardColor,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
+                    width: 1.5,
                     color: isSelected
                         ? _accentEmerald
-                        : _secondaryText.withOpacity(0.15),
+                        : _secondaryText.withOpacity(0.22),
                   ),
                 ),
                 child: ListTile(
                   onTap: () {
                     setState(() {
                       _selectedDhikrIndex = idx;
-                      _sessionCount = 0;
                     });
                     _saveAll();
                     Navigator.pop(ctx);
@@ -1878,8 +2691,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     '${item.title} (Target: ${item.target})',
                     style: TextStyle(
                       color: isSelected ? _accentEmerald : _primaryText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
                     ),
                   ),
                   subtitle: Column(
@@ -1892,11 +2705,22 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         style: TextStyle(
                             color: _primaryText,
                             fontSize: 18,
-                            fontWeight: FontWeight.w600),
+                            fontWeight: FontWeight.w700),
                       ),
                       Text(
                         item.meaning,
-                        style: TextStyle(color: _secondaryText, fontSize: 12),
+                        style: TextStyle(
+                            color: _secondaryText,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Today: $itemToday  •  Total: $itemTotal',
+                        style: TextStyle(
+                            color: _accentEmerald,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12),
                       ),
                     ],
                   ),
@@ -1904,9 +2728,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: Icon(Icons.edit_rounded, color: _secondaryText, size: 20),
-                        onPressed: () =>
-                            _openDhikrEditor(ctx, idx, () => setMgrState(() {})),
+                        icon: Icon(Icons.edit_rounded,
+                            color: _secondaryText, size: 20),
+                        onPressed: () => _openDhikrEditor(
+                            ctx, idx, () => setMgrState(() {})),
                       ),
                       if (_dhikrList.length > 1)
                         IconButton(
@@ -1918,7 +2743,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               builder: (dCtx) => AlertDialog(
                                 backgroundColor: _cardColor,
                                 title: Text('Delete Dhikr?',
-                                    style: TextStyle(color: _primaryText)),
+                                    style: TextStyle(
+                                        color: _primaryText,
+                                        fontWeight: FontWeight.w800)),
                                 content: Text(
                                   'Are you sure you want to delete "${item.title}"?',
                                   style: TextStyle(color: _secondaryText),
@@ -1927,22 +2754,28 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                   TextButton(
                                     onPressed: () => Navigator.pop(dCtx),
                                     child: Text('Cancel',
-                                        style: TextStyle(color: _secondaryText)),
+                                        style:
+                                            TextStyle(color: _secondaryText)),
                                   ),
                                   TextButton(
                                     onPressed: () {
                                       Navigator.pop(dCtx);
                                       setState(() {
                                         _dhikrList.removeAt(idx);
-                                        if (_selectedDhikrIndex >= _dhikrList.length) {
-                                          _selectedDhikrIndex = _dhikrList.length - 1;
+                                        if (_selectedDhikrIndex >=
+                                            _dhikrList.length) {
+                                          _selectedDhikrIndex =
+                                              _dhikrList.length - 1;
                                         }
                                       });
                                       setMgrState(() {});
                                       _saveAll();
+                                      _refreshLiveStatusAndWidget();
                                     },
                                     child: const Text('Delete',
-                                        style: TextStyle(color: Color(0xFFFB7185))),
+                                        style: TextStyle(
+                                            color: Color(0xFFFB7185),
+                                            fontWeight: FontWeight.w800)),
                                   ),
                                 ],
                               ),
@@ -1960,7 +2793,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     );
   }
 
-  void _openDhikrEditor(BuildContext ctx, int? editIndex, VoidCallback onSaved) {
+  void _openDhikrEditor(
+      BuildContext ctx, int? editIndex, VoidCallback onSaved) {
     final existing = editIndex != null ? _dhikrList[editIndex] : null;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final arabicCtrl = TextEditingController(text: existing?.arabic ?? '');
@@ -1973,7 +2807,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       builder: (dCtx) => AlertDialog(
         backgroundColor: _cardColor,
         title: Text(existing == null ? 'Add New Dhikr' : 'Edit Dhikr',
-            style: TextStyle(color: _primaryText)),
+            style: TextStyle(color: _primaryText, fontWeight: FontWeight.w800)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1981,7 +2815,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
               TextField(
                 controller: titleCtrl,
                 style: TextStyle(color: _primaryText),
-                decoration: const InputDecoration(labelText: 'Title (e.g., SubhanAllah)'),
+                decoration: const InputDecoration(
+                    labelText: 'Title (e.g., SubhanAllah)'),
               ),
               TextField(
                 controller: arabicCtrl,
@@ -1998,7 +2833,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 controller: targetCtrl,
                 keyboardType: TextInputType.number,
                 style: TextStyle(color: _primaryText),
-                decoration: const InputDecoration(labelText: 'Target Count (e.g., 33, 100)'),
+                decoration: const InputDecoration(
+                    labelText: 'Target Count (e.g., 33, 100)'),
               ),
             ],
           ),
@@ -2038,7 +2874,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
               Navigator.pop(dCtx);
               onSaved();
             },
-            child: Text('Save', style: TextStyle(color: _accentEmerald)),
+            child: Text('Save',
+                style: TextStyle(
+                    color: _accentEmerald, fontWeight: FontWeight.w800)),
           ),
         ],
       ),
