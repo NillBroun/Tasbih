@@ -1,0 +1,927 @@
+{
+  "language": "tk",
+  "languageName": "Türkmençe",
+  "direction": "ltr",
+  "duas": [
+    {
+      "id": 1,
+      "category": "Kelimeler we Iman",
+      "title": "1-nji Kelime (Taýýiba)",
+      "arabic": "لَا إِلٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَّسُولُ اللّٰهِ",
+      "translation": "Alladan başga ybadat edilmäge mynasyp iläh ýokdur, Muhammet (sallallahu aleýhi wesellem) Allanyň ilçisidir.",
+      "reference": "Esasy Akyda"
+    },
+    {
+      "id": 2,
+      "category": "Kelimeler we Iman",
+      "title": "2-nji Kelime (Şahadat)",
+      "arabic": "أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ",
+      "translation": "Şaýatlyk edýärin, ýeke-täk Alladan başga iläh ýokdur, Onuň şärigi hem ýokdur; we şaýatlyk edýärin, Muhammet Onuň bendesi we ilçisidir.",
+      "reference": "Esasy Akyda"
+    },
+    {
+      "id": 3,
+      "category": "Kelimeler we Iman",
+      "title": "3-nji Kelime (Temjid)",
+      "arabic": "سُبْحَانَ اللّٰهِ وَالْحَمْدُ لِلّٰهِ وَلَا إِلٰهَ إِلَّا اللّٰهُ وَاللّٰهُ أَكْبَرُ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ الْعَلِيِّ الْعَظِيمِ",
+      "translation": "Alla ähli kemçiliklerden päkdir, ähli hamd-sena Allaha mahsusdyr, Alladan başga iläh ýokdur we Alla beýikdir. Beýik we Gudratly Allanyň goldawy bolmasa hiç hili güýç we kuwwat ýokdur.",
+      "reference": "Esasy Akyda"
+    },
+    {
+      "id": 4,
+      "category": "Kelimeler we Iman",
+      "title": "4-nji Kelime (Towhid)",
+      "arabic": "لَا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ يُحْيِي وَيُمِيتُ وَهُوَ حَيٌّ لَّا يَمُوتُ أَبَدًا أَبَدًا، ذُو الْجَلَالِ وَالْإِكْرَامِ، بِيَدِهِ الْخَيْرُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ",
+      "translation": "Ýeke-täk Alladan başga iläh ýokdur, Onuň şärigi hem ýokdur. Ähli mülk we ähli hamd Onuňkydyr. Ol direldýär we öldürýär, Özi bolsa ebedi diridir, hiç haçan ölmez. Beýiklik we kerem eýesidir; ähli haýyr Onuň elindedir we Ol hemme zada kadyrdyr.",
+      "reference": "Esasy Akyda"
+    },
+    {
+      "id": 5,
+      "category": "Kelimeler we Iman",
+      "title": "5-nji Kelime (Raddi Kufr)",
+      "arabic": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ أَنْ أُشْرِكَ بِكَ شَيْئًا وَأَنَا أَعْلَمُ بِهِ وَأَسْتَغْفِرُكَ لِمَا لَا أَعْلَمُ بِهِ، تُبْتُ عَنْهُ وَتَبَرَّأْتُ مِنَ الْكُفْرِ وَالشِّرْكِ وَالْكِذْبِ وَالْغِيبَةِ وَالْبِدْعَةِ وَالنَّمِيمَةِ وَالْفَوَاحِشِ وَالْبُهْتَانِ وَالْمَعَاصِي كُلِّهَا، وَأَسْلَمْتُ وَأَقُولُ لَا إِلٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَّسُولُ اللّٰهِ",
+      "translation": "Eý Allam! Bilip durkam Saňa bir zady şärik goşmakdan penah soraýaryn, bilmediklerim üçin bolsa bagyşlanma dileýärin. Toba etdim hem-de küfürden, şirkden, ýalandan, gybatdan, bidgatdan, gep gezdirmekden, erbetliklerden, töhmetden we ähli günälerden özümi päkledim. Saňa boýun egdim we aýdýaryn: Alladan başga iläh ýokdur, Muhammet Allanyň ilçisidir.",
+      "reference": "Esasy Akyda"
+    },
+    {
+      "id": 6,
+      "category": "Kelimeler we Iman",
+      "title": "Imany Mujmel (Gysga Iman)",
+      "arabic": "آمَنْتُ بِاللّٰهِ كَمَا هُوَ بِأَسْمَائِهِ وَصِفَاتِهِ وَقَبِلْتُ جَمِيعَ أَحْكَامِهِ إِقْرَارٌ بِاللِّسَانِ وَتَصْدِيقٌ بِالْقَلْبِ",
+      "translation": "Allaha ähli gözel atlary we sypatlary bilen iman getirdim hem-de dilim bilen ykrar edip, kalbym bilen tassyklan halda Onuň ähli hökümlerini kabul etdim.",
+      "reference": "Iman Esaslary"
+    },
+    {
+      "id": 7,
+      "category": "Kelimeler we Iman",
+      "title": "Imany Mufassal (Giňişleýin Iman)",
+      "arabic": "آمَنْتُ بِاللّٰهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ وَالْيَوْمِ الْآخِرِ وَالْقَدْرِ خَيْرِهِ وَشَرِّهِ مِنَ اللّٰهِ تَعَالَىٰ وَالْبَعْثِ بَعْدَ الْمَوْتِ",
+      "translation": "Allaha, Onuň perişdelerine, inderen kitaplaryna, pygamberlerine, ahyret gününe, ýagşylyk we ýamanlyk takdyrynyň Alla Tagaladandygyna hem-de ölümden soň gaýtadan direlmäge iman getirdim.",
+      "reference": "Iman Şertleri"
+    },
+    {
+      "id": 8,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Nahar Iýmezden Öňki Doga",
+      "arabic": "بِسْمِ اللّٰهِ وَعَلَىٰ بَرَكَةِ اللّٰهِ",
+      "translation": "Allanyň ady bilen we Allanyň bereketi bilen (başlaýaryn).",
+      "reference": "Al-Hisnul Hasin"
+    },
+    {
+      "id": 9,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Nahar Başynda Bismillah Diýmegi Unudanyň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ أَوَّلَهُ وَآخِرَهُ",
+      "translation": "Başynda hem, ahyrynda hem Allanyň ady bilen.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 10,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Nahar Iýip Bolandan Soňky Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مِنَ الْمُسْلِمِينَ",
+      "translation": "Bizi naharlan, suwlan we musulmanlardan eden Allaha hamd bolsun.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 11,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Uklamazyň Öňüsyrasyndaky Doga (1)",
+      "arabic": "اللّٰهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا",
+      "translation": "Eý Allam! Seniň adyň bilen ölýärin (uklaýaryn) we Seniň adyň bilen direlýärin (oýanýaryn).",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 12,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Ukudan Oýanandaky Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ",
+      "translation": "Bizi öldürenden (ukladandan) soň gaýtadan direlden Allaha hamd bolsun we gaýtadan direlip barmak hem Onuň huzuryndadyr.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 13,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Hajathana Girmegiň Dogasy",
+      "arabic": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ",
+      "translation": "Eý Allam! Erkek we aýal jyn-şeýtanlaryň erbetliginden Senden penah dileýärin.",
+      "reference": "Sahyh Buhari we Müslim"
+    },
+    {
+      "id": 14,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Hajathanadan Çykmagyň Dogasy",
+      "arabic": "غُفْرَانَكَ الْحَمْدُ لِلّٰهِ الَّذِي أَذْهَبَ عَنِّي الْأَذَىٰ وَعَافَانِي",
+      "translation": "Bagyşlamagyňy soraýaryn. Menden eziýeti aýran we maňa saglyk beren Allaha hamd bolsun.",
+      "reference": "Sünen Ebu Dawud we Ibn Maja"
+    },
+    {
+      "id": 15,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Birine Minnetdarlyk Bildirmek Dogasy",
+      "arabic": "جَزَاكَ اللّٰهُ خَيْرًا",
+      "translation": "Alla seni haýyr-ýagşylyk bilen sylaglasyn.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 16,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Asgyranda we Jogap Berilende Okalýan Dogalar",
+      "arabic": "الْحَمْدُ لِلّٰهِ — يَرْحَمُكَ اللّٰهُ — يَهْدِيكُمُ اللّٰهُ وَيُصْلِحُ بَالَكُمْ",
+      "translation": "Asgyran kişi: Elhamdulillah. Eşiden kişi: Ýerhamukallah (Alla saňa rehim etsin). Asgyranyň jogaby: Ýehdikumullahu we ýuslihu balekum (Alla sizi dogry ýola gönükdirsin we ýagdaýyňyzy gowulaşdyrsyn).",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 17,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Ylmyň Artmagy Üçin Doga",
+      "arabic": "رَبِّ زِدْنِي عِلْمًا",
+      "translation": "Eý Rabbim, ylmymy artdyr.",
+      "reference": "Taha süresi (20:114)"
+    },
+    {
+      "id": 18,
+      "category": "Täret we Metjit",
+      "title": "Täret Başlamagyň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ وَالْحَمْدُ لِلّٰهِ",
+      "translation": "Allanyň ady bilen we ähli hamd Allaha mahsusdyr.",
+      "reference": "Mejma az-Zewaid"
+    },
+    {
+      "id": 19,
+      "category": "Täret we Metjit",
+      "title": "Täret Alýarka Okalýan Doga",
+      "arabic": "اللّٰهُمَّ اغْفِرْ لِي ذَنْبِي وَوَسِّعْ لِي فِي دَارِي وَبَارِكْ لِي فِي رِزْقِي",
+      "translation": "Eý Allam! Günälerimi bagyşla, öýümi giň et we ryzgymy bereketli et.",
+      "reference": "Sünen Nesaýy"
+    },
+    {
+      "id": 20,
+      "category": "Täret we Metjit",
+      "title": "Täretden Soňky Doga",
+      "arabic": "أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ، اللّٰهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ",
+      "translation": "Şaýatlyk edýärin, ýeke-täk Alladan başga iläh ýokdur we Muhammet Onuň bendesi hem-de ilçisidir. Eý Allam! Meni köp toba edýänlerden we päklenýänlerden et.",
+      "reference": "Sahyh Müslim we Tirmizi"
+    },
+    {
+      "id": 21,
+      "category": "Täret we Metjit",
+      "title": "Metjide Girmegiň Dogasy",
+      "arabic": "اللّٰهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ",
+      "translation": "Eý Allam! Maňa rehmet gapylaryňy aç.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 22,
+      "category": "Täret we Metjit",
+      "title": "Metjitden Çykmagyň Dogasy",
+      "arabic": "اللّٰهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ",
+      "translation": "Eý Allam! Senden pazyl-keremiňi soraýaryn.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 23,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Suw İçenden Soňky Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي سَقَانَا عَذْبًا فُرَاتًا بِرَحْمَتِهِ وَلَمْ يَجْعَلْهُ مِلْحًا أُجَاجًا بِذُنُوبِنَا",
+      "translation": "Öz rehmeti bilen bize süýji we arassa suw içiren, günälerimiz sebäpli ony şor we ajy etmedik Allaha hamd bolsun.",
+      "reference": "At-Tabarani"
+    },
+    {
+      "id": 24,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Süýt İçenden Soňky Doga",
+      "arabic": "اللّٰهُمَّ بَارِكْ لَنَا فِيهِ وَزِدْنَا مِنْهُ",
+      "translation": "Eý Allam! Muny bize bereketli et we ondan ýene-de zyýada edip ber.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 25,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Eşik Geýmegiň Dogasy",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي كَسَانِي هٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِّنِّي وَلَا قُوَّةٍ",
+      "translation": "Meniň hiç hili güýç-kuwwatym bolmazdan maňa bu lybasy geýdiren we ryzyk edip beren Allaha hamd bolsun.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 26,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Aýna Seredendäki Doga",
+      "arabic": "اللّٰهُمَّ أَنْتَ حَسَّنْتَ خَلْقِي فَحَسِّنْ خُلُقِي",
+      "translation": "Eý Allam! Daşky keşbimi owadan edişiň ýaly, häsiýetimi hem gözel et.",
+      "reference": "Müsned Ahmed"
+    },
+    {
+      "id": 27,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Öýe Girmegiň Dogasy",
+      "arabic": "اللّٰهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ الْمَوْلِجِ وَخَيْرَ الْمَخْرَجِ، بِسْمِ اللّٰهِ وَلَجْنَا وَبِسْمِ اللّٰهِ خَرَجْنَا وَعَلَى اللّٰهِ رَبِّنَا تَوَكَّلْنَا",
+      "translation": "Eý Allam! Senden girmegiň haýryny we çykmagyň haýryny soraýaryn. Allanyň ady bilen girdik, Allanyň ady bilen çykdyk we Rabbimiz Allaha töwekgel etdik.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 28,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Öýden Çykmagyň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ تَوَكَّلْتُ عَلَى اللّٰهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ",
+      "translation": "Allanyň ady bilen (çykýaryn), Allaha töwekgel etdim; Allanyň goldawy bolmasa hiç hili güýç we kuwwat ýokdur.",
+      "reference": "Sünen Ebu Dawud we Tirmizi"
+    },
+    {
+      "id": 29,
+      "category": "Sapar we Mejlisler",
+      "title": "Sapara Çykýan Kişini Ugratmak Dogasy",
+      "arabic": "أَسْتَوْدِعُ اللّٰهَ دِينَكَ وَأَمَانَتَكَ وَخَوَاتِيمَ عَمَلِكَ",
+      "translation": "Diniňi, amanadyňy we amallaryň soňuny Allanyň penahyna tabşyrýaryn.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 30,
+      "category": "Tebigat we Howa",
+      "title": "Ýagyş Ýagandaky Doga",
+      "arabic": "اللّٰهُمَّ صَيِّبًا نَافِعًا",
+      "translation": "Eý Allam! Bu ýagşy peýdaly we bereketli et.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 31,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Hoş Habar Eşidendäki Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ",
+      "translation": "Öz nygmaty bilen ähli ýagşy işleri kämilleşdirýän Allaha hamd bolsun.",
+      "reference": "Sünen Ibn Maja"
+    },
+    {
+      "id": 32,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Musybat ýa-da Ýitgi Ýetendäki Doga",
+      "arabic": "إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ",
+      "translation": "Elbetde, biz Allanyňkydyrys we elbetde, Onuň Özüne dolanyp bararys.",
+      "reference": "Bakara süresi (2:156)"
+    },
+    {
+      "id": 33,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Bedende Agyry Duyulanda Okalýan Doga",
+      "arabic": "بِسْمِ اللّٰهِ (٣) أَعُوذُ بِاللّٰهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ (٧)",
+      "translation": "Eliňizi agyrýan ýere goýup 3 gezek «Bismillah» diýiň, soň 7 gezek okaň: Özüm duýýan we gorkýan agyrynyň şerinden Alladan we Onuň gudratyndan penah soraýaryn.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 34,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Kynçylyk Pursatyndaky Doga",
+      "arabic": "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ",
+      "translation": "Bize Allanyň Özi ýeterlikdir we Ol nähili gowy Wekildir.",
+      "reference": "Ali Imran süresi (3:173)"
+    },
+    {
+      "id": 35,
+      "category": "Namaz we Azan",
+      "title": "Tekbir",
+      "arabic": "اللّٰهُ أَكْبَرُ",
+      "translation": "Alla Beýikdir.",
+      "reference": "Namaz Zikirleri"
+    },
+    {
+      "id": 36,
+      "category": "Namaz we Azan",
+      "title": "Sena (Namaza Başlamak Dogasy)",
+      "arabic": "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَىٰ جَدُّكَ وَلَا إِلٰهَ غَيْرُكَ",
+      "translation": "Eý Allam! Sen päksiň we hamd Saňa mahsusdyr, adyň mübärek, beýikligiň belentdir we Senden başga iläh ýokdur.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 37,
+      "category": "Namaz we Azan",
+      "title": "Teäwwuz",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+      "translation": "Kowulan şeýtanyň erbetliginden Alladan penah soraýaryn.",
+      "reference": "Nahl süresi (16:98)"
+    },
+    {
+      "id": 38,
+      "category": "Namaz we Azan",
+      "title": "Tesmiýe (Bismillah)",
+      "arabic": "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ",
+      "translation": "Mähriban we rehim-şepagatly Allanyň ady bilen.",
+      "reference": "Fatiha süresi (1:1)"
+    },
+    {
+      "id": 39,
+      "category": "Namaz we Azan",
+      "title": "Ruku Tesbihi",
+      "arabic": "سُبْحَانَ رَبِّيَ الْعَظِيمِ",
+      "translation": "Beýik Rabbim ähli kemçiliklerden päkdir.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 40,
+      "category": "Namaz we Azan",
+      "title": "Tesmi (Rukudan Turanda)",
+      "arabic": "سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ",
+      "translation": "Alla Özüne hamd aýdan kişini eşitdi.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 41,
+      "category": "Namaz we Azan",
+      "title": "Kawma Dogasy (1)",
+      "arabic": "رَبَّنَا وَلَكَ الْحَمْدُ",
+      "translation": "Eý Rabbimiz, ähli hamd Saňa mahsusdyr.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 42,
+      "category": "Namaz we Azan",
+      "title": "Sejde Tesbihi",
+      "arabic": "سُبْحَانَ رَبِّيَ الْأَعْلَىٰ",
+      "translation": "Belent Rabbim ähli kemçiliklerden päkdir.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 43,
+      "category": "Namaz we Azan",
+      "title": "Iki Sejdäniň Arasyndaky Jelse Dogasy",
+      "arabic": "اللّٰهُمَّ اغْفِرْ لِي وَارْحَمْنِي وَعَافِنِي وَاهْدِنِي وَارْزُقْنِي",
+      "translation": "Eý Allam! Meni bagyşla, maňa rehim et, maňa saglyk ber, meni dogry ýola gönükdir we maňa ryzyk ber.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 44,
+      "category": "Namaz we Azan",
+      "title": "Teşehhud (Ettahýýat)",
+      "arabic": "التَّحِيَّاتُ لِلّٰهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَىٰ عِبَادِ اللّٰهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ",
+      "translation": "Ähli söz, beden we mal ybadatlary Allaha mahsusdyr. Eý Pygamber, size salam, Allanyň rehmeti we bereketi bolsun. Bize we Allanyň salyh bendelerine salam bolsun. Şaýatlyk edýärin, Alladan başga iläh ýok we Muhammet Onuň bendesi hem-de ilçisidir.",
+      "reference": "Sahyh Buhari we Müslim"
+    },
+    {
+      "id": 45,
+      "category": "Namaz we Azan",
+      "title": "Salawat Ibrahimiýa",
+      "arabic": "اللّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَّجِيدٌ، اللّٰهُمَّ بَارِكْ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَّجِيدٌ",
+      "translation": "Eý Allam! Ybraýym aleýhissalama we onuň maşgalasyna rehmet ýagdyryşyň ýaly, Muhammet sallallahu aleýhi weselleme we onuň maşgalasyna hem rehmet ýagdyr; elbetde Sen öwülen we beýik zatsyň. Şeýle hem olara bereketler eçil.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 46,
+      "category": "Namaz we Azan",
+      "title": "Salawatdan Soňky Doga",
+      "arabic": "اللّٰهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْمًا كَثِيرًا وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ فَاغْفِرْ لِي مَغْفِرَةً مِّنْ عِنْدِكَ وَارْحَمْنِي إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ",
+      "translation": "Eý Allam! Men özüme köp zulum etdim, günäleri Senden başga bagyşlaýan ýok. Öz huzuryňdan meni bagyşla we maňa rehim et; elbetde Sen Bagyşlaýjy we Mähribandyrsyň.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 47,
+      "category": "Namaz we Azan",
+      "title": "Azan Kelimeleri",
+      "arabic": "اللّٰهُ أَكْبَرُ (٤) أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا اللّٰهُ (٢) أَشْهَدُ أَنَّ مُحَمَّدًا رَّسُولُ اللّٰهِ (٢) حَيَّ عَلَى الصَّلَاةِ (٢) حَيَّ عَلَى الْفَلَاحِ (٢) اللّٰهُ أَكْبَرُ (٢) لَا إِلٰهَ إِلَّا اللّٰهُ",
+      "translation": "Alla Beýikdir (4 gezek). Şaýatlyk edýärin Alladan başga iläh ýok (2 gezek). Şaýatlyk edýärin Muhammet Allanyň ilçisidir (2 gezek). Namaza howlugyň (2 gezek). Halas bolmaga howlugyň (2 gezek). Alla Beýikdir (2 gezek). Alladan başga iläh ýok.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 48,
+      "category": "Namaz we Azan",
+      "title": "Ikamat Kelimeleri",
+      "arabic": "اللّٰهُ أَكْبَرُ (٤) أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا اللّٰهُ (٢) أَشْهَدُ أَنَّ مُحَمَّدًا رَّسُولُ اللّٰهِ (٢) حَيَّ عَلَى الصَّلَاةِ (٢) حَيَّ عَلَى الْفَلَاحِ (٢) قَدْ قَامَتِ الصَّلَاةُ (٢) اللّٰهُ أَكْبَرُ (٢) لَا إِلٰهَ إِلَّا اللّٰهُ",
+      "translation": "Azan kelimeleri ýaly bolup, soňky tekbiriň öňünden iki gezek «Namaz başlandy» diýlip goşulýar.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 49,
+      "category": "Namaz we Azan",
+      "title": "Azandan Soňky Doga",
+      "arabic": "اللّٰهُمَّ رَبَّ هٰذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَّحْمُودًا الَّذِي وَعَدْتَهُ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ",
+      "translation": "Eý şu kämil çakylygyň we okaljak namazyň Rabbi Allam! Muhammet sallallahu aleýhi weselleme Wasila we artykmaçlygy ber hem-de ony Özüň wada beren Makamy Mahmuda ýetir; elbetde Sen wadaňa hyýanat etmersiň.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 50,
+      "category": "Sapar we Mejlisler",
+      "title": "Ulaga Münmegiň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ الْحَمْدُ لِلّٰهِ سُبْحَانَ الَّذِي سَخَّرَ لَنَا هٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنْقَلِبُونَ",
+      "translation": "Allanyň ady bilen, Allaha hamd bolsun. Bize bu ulagy boýun egdirip beren Zat päkdir, ýogsam biz özümiz muňa başarmazdyk; we elbetde biz Rabbimize dolanyp bararys.",
+      "reference": "Zuhruf süresi (43:13-14)"
+    },
+    {
+      "id": 51,
+      "category": "Sapar we Mejlisler",
+      "title": "Ulag ýa-da Gämi Ýörändäki Doga",
+      "arabic": "بِسْمِ اللّٰهِ مَجْرِيهَا وَمُرْسَاهَا إِنَّ رَبِّي لَغَفُورٌ رَّحِيمٌ",
+      "translation": "Onuň ýöremegi hem, durmagy hem Allanyň ady bilendir; elbetde Rabbim Bagyşlaýjy we Mähribandyr.",
+      "reference": "Hud süresi (11:41)"
+    },
+    {
+      "id": 52,
+      "category": "Sapar we Mejlisler",
+      "title": "Sapardan Gaýdyp Gelmegiň Dogasy",
+      "arabic": "آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ",
+      "translation": "Biz dolanyp gelýäris, toba edýäris, ybadat edýäris we Rabbimize hamd aýdýarys.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 53,
+      "category": "Sapar we Mejlisler",
+      "title": "Täze Şähere ýa-da Oba Girmegiň Dogasy",
+      "arabic": "اللّٰهُمَّ بَارِكْ لَنَا فِيهَا (٣) اللّٰهُمَّ ارْزُقْنَا جَنَاهَا وَحَبِّبْنَا إِلَىٰ أَهْلِهَا وَحَبِّبْ صَالِحِي أَهْلِهَا إِلَيْنَا",
+      "translation": "Eý Allam! Bu ýurtda bize bereket ber (3 gezek). Bizi onuň miweleri bilen ryzklandyr, ilatyna bizi söýgüli et we ilatynyň salyh adamlaryny bize söýgüli et.",
+      "reference": "At-Tabarani"
+    },
+    {
+      "id": 54,
+      "category": "Namaz we Azan",
+      "title": "Kunut Dogasy (Witr Namazynda)",
+      "arabic": "اللّٰهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنُؤْمِنُ بِكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ وَنَشْكُرُكَ وَلَا نَكْفُرُكَ وَنَخْلَعُ وَنَتْرُكُ مَنْ يَّفْجُرُكَ، اللّٰهُمَّ إِيَّاكَ نَعْبُدُ وَلَكَ نُصَلِّي وَنَسْجُدُ وَإِلَيْكَ نَسْعَىٰ وَنَحْفِدُ وَنَرْجُو رَحْمَتَكَ وَنَخْشَىٰ عَذَابَكَ إِنَّ عَذَابَكَ بِالْكُفَّارِ مُلْحِقٌ",
+      "translation": "Eý Allam! Senden medet we magfyret soraýarys, Saňa iman getirýäris we töwekgel edýäris, Saňa hamd we şükür aýdýarys, näşükürlik etmeýäris. Saňa garşy çykýandan arany üzýäris. Ýeke-täk Saňa ybadat edýäris, namaz okaýarys we sežde edýäris; rehmetiňden umyt edýäris we azabyňdan gorkýarys.",
+      "reference": "Musannaf Ibn Ebi Şeýbe"
+    },
+    {
+      "id": 55,
+      "category": "Namaz we Azan",
+      "title": "Witr Namazyndan Soňky Tesbih",
+      "arabic": "سُبْحَانَ الْمَلِكِ الْقُدُّوسِ",
+      "translation": "Mukaddes Patyşa (Alla) ähli kemçiliklerden päkdir. (Üç gezek aýdylýar we üçünjisinde ses belentlenýär).",
+      "reference": "Sünen Nesaýy"
+    },
+    {
+      "id": 56,
+      "category": "Oraza we Remezan",
+      "title": "Täze Aý (Hilal) Görendäki Doga",
+      "arabic": "اللّٰهُمَّ أَهِلَّهُ عَلَيْنَا بِالْيُمْنِ وَالْإِيمَانِ وَالسَّلَامَةِ وَالْإِسْلَامِ، رَبِّي وَرَبُّكَ اللّٰهُ",
+      "translation": "Eý Allam! Bu aýy bize bereket, iman, saglyk-amanlyk we Yslam bilen dogur. (Eý aý) meniň hem, seniň hem Rabbiň Alladyr.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 57,
+      "category": "Oraza we Remezan",
+      "title": "Remezan Orazasynyň Niýeti (Säherlik)",
+      "arabic": "وَبِصَوْمِ غَدٍ نَّوَيْتُ مِنْ شَهْرِ رَمَضَانَ",
+      "translation": "Remezan aýynyň ertirki gün orazasyny tutmagy niýet etdim.",
+      "reference": "Oraza Niýeti"
+    },
+    {
+      "id": 58,
+      "category": "Oraza we Remezan",
+      "title": "Agzaçar (Iftar) Dogasy",
+      "arabic": "اللّٰهُمَّ لَكَ صُمْتُ وَبِكَ آمَنْتُ وَعَلَيْكَ تَوَكَّلْتُ وَعَلَىٰ رِزْقِكَ أَفْطَرْتُ",
+      "translation": "Eý Allam! Seniň üçin oraza tutdum, Saňa iman getirdim, Saňa töwekgel etdim we beren ryzgyň bilen agyz açdym.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 59,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Myhmançylykda Nahar Iýenden Soňky Doga (1)",
+      "arabic": "اللّٰهُمَّ بَارِكْ لَهُمْ فِيمَا رَزَقْتَهُمْ وَاغْفِرْ لَهُمْ وَارْحَمْهُمْ",
+      "translation": "Eý Allam! Olara beren ryzgyňa bereket ber, olary bagyşla we olara rehim et.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 60,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Paslanyň Ilkinji Miwesini Iýendäki Doga",
+      "arabic": "اللّٰهُمَّ بَارِكْ لَنَا فِي ثَمَرِنَا وَبَارِكْ لَنَا فِي مَدِينَتِنَا وَبَارِكْ لَنَا فِي صَاعِنَا وَبَارِكْ لَنَا فِي مُدِّنَا",
+      "translation": "Eý Allam! Miwelerimize bereket ber, şäherimize bereket ber, ölçeg we terezilerimize bereket eçil.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 61,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Maddy Kynçylyk we Bergiden Gutulmak Dogasy",
+      "arabic": "اللّٰهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ",
+      "translation": "Eý Allam! Halal ryzgyň bilen meni haramdan gora we Öz pazlyň bilen meni Senden başgalara mätäç etme.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 62,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Näsag ýa-da Musybata Uçran Kişini Görendäki Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي عَافَانِي مِمَّا ابْتَلَاكَ بِهِ وَفَضَّلَنِي عَلَىٰ كَثِيرٍ مِّمَّنْ خَلَقَ تَفْضِيلًا",
+      "translation": "Seni synan beladan meni aman saklan we meni köp mahlukatlaryndan artyk eden Allaha hamd bolsun. (Içinden pes ses bilen okalýar).",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 63,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Gyzytma Çykandaky Doga",
+      "arabic": "بِسْمِ اللّٰهِ الْكَبِيرِ أَعُوذُ بِاللّٰهِ الْعَظِيمِ مِنْ شَرِّ كُلِّ عِرْقٍ نَّعَّارٍ وَمِنْ شَرِّ حَرِّ النَّارِ",
+      "translation": "Beýik Allanyň ady bilen başlaýaryn; gan akýan her bir damaryň erbetliginden we dowzah odunyň yssysyndan Gudratly Alladan penah dileýärin.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 64,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Näsagy Zyýarat Edendäki Doga",
+      "arabic": "لَا بَأْسَ طَهُورٌ إِنْ شَاءَ اللّٰهُ، اللّٰهُمَّ اشْفِهِ اللّٰهُمَّ عَافِهِ",
+      "translation": "Hiç zat däl, inşalla bu kesel günälerden päkleýjidir. Eý Allam, oňa şypa ber; eý Allam, oňa saglyk ber.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 65,
+      "category": "Jynaza we Ahyret",
+      "title": "Ölüm Pursatyndaky Doga",
+      "arabic": "لَا إِلٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَّسُولُ اللّٰهِ، اللّٰهُمَّ أَعِنِّي عَلَىٰ غَمَرَاتِ الْمَوْتِ وَسَكَرَاتِ الْمَوْتِ",
+      "translation": "Alladan başga iläh ýokdur, Muhammet Allanyň ilçisidir. Eý Allam, ölüm kynçylyklarynda we jan bermek pursadynda maňa ýardam ber.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 66,
+      "category": "Jynaza we Ahyret",
+      "title": "Jynaza Namazyndaky Sena",
+      "arabic": "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَىٰ جَدُّكَ وَجَلَّ ثَنَاؤُكَ وَلَا إِلٰهَ غَيْرُكَ",
+      "translation": "Eý Allam! Sen päksiň we hamd Saňa mahsusdyr, adyň mübärek, beýikligiň belentdir, öwgüň uludyr we Senden başga iläh ýokdur.",
+      "reference": "Jynaza Namazy"
+    },
+    {
+      "id": 67,
+      "category": "Jynaza we Ahyret",
+      "title": "Kämillik Ýaşyna Ýeten Merhum Üçin Jynaza Dogasy",
+      "arabic": "اللّٰهُمَّ اغْفِرْ لِحَيِّنَا وَمَيِّتِنَا وَشَاهِدِنَا وَغَائِبِنَا وَصَغِيرِنَا وَكَبِيرِنَا وَذَكَرِنَا وَأُنْثَانَا، اللّٰهُمَّ مَنْ أَحْيَيْتَهُ مِنَّا فَأَحْيِهِ عَلَى الْإِسْلَامِ وَمَنْ تَوَفَّيْتَهُ مِنَّا فَتَوَفَّهُ عَلَى الْإِيمَانِ",
+      "translation": "Eý Allam! Dirilerimizi we ölülerimizi, häzir bolanlary we gaýyplarymyzy, kiçilerimizi we ulularymyzy, erkeklerimizi we aýallarymyzy bagyşla. Aramyzdan kimi diri galdyrsaň Yslamda diri galdyr, kimi wepat etdirseň imanda wepat etdir.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 68,
+      "category": "Jynaza we Ahyret",
+      "title": "Ýaş Oglanjyk Üçin Jynaza Dogasy",
+      "arabic": "اللّٰهُمَّ اجْعَلْهُ لَنَا فَرَطًا وَاجْعَلْهُ لَنَا أَجْرًا وَذُخْرًا وَاجْعَلْهُ لَنَا شَافِعًا وَمُشَفَّعًا",
+      "translation": "Eý Allam! Ony biziň üçin öňünden barýan, sogap we hazynamyz hem-de şepagaty kabul edilýän şepagatçy et.",
+      "reference": "Al-Hidaýa"
+    },
+    {
+      "id": 69,
+      "category": "Jynaza we Ahyret",
+      "title": "Ýaş Gyzjagaz Üçin Jynaza Dogasy",
+      "arabic": "اللّٰهُمَّ اجْعَلْهَا لَنَا فَرَطًا وَاجْعَلْهَا لَنَا أَجْرًا وَذُخْرًا وَاجْعَلْهَا لَنَا شَافِعَةً وَمُشَفَّعَةً",
+      "translation": "Eý Allam! Ony biziň üçin öňünden barýan, sogap we hazynamyz hem-de şepagaty kabul edilýän şepagatçy et.",
+      "reference": "Al-Hidaýa"
+    },
+    {
+      "id": 70,
+      "category": "Jynaza we Ahyret",
+      "title": "Gabyrystanlyga Girmegiň Dogasy",
+      "arabic": "السَّلَامُ عَلَيْكُمْ أَهْلَ الدِّيَارِ مِنَ الْمُؤْمِنِينَ وَالْمُسْلِمِينَ وَإِنَّا إِنْ شَاءَ اللّٰهُ بِكُمْ لَاحِقُونَ، نَسْأَلُ اللّٰهَ لَنَا وَلَكُمُ الْعَافِيَةَ",
+      "translation": "Essalamu aleýkum, eý mömin we musulmanlardan bolan gabyr ehli! İnşalla biz hem size goşularys; Alladan özümize we size saglyk-amanlyk soraýarys.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 71,
+      "category": "Jynaza we Ahyret",
+      "title": "Merhumy Gabra Goýmagyň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ وَعَلَىٰ مِلَّةِ رَسُولِ اللّٰهِ",
+      "translation": "Allanyň ady bilen we Resulullah sallallahu aleýhi wesellemiň sünneti esasynda (goýýarys).",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 72,
+      "category": "Jynaza we Ahyret",
+      "title": "Gabra Toprak Atmagyň Dogasy",
+      "arabic": "مِنْهَا خَلَقْنَاكُمْ (١) وَفِيهَا نُعِيدُكُمْ (٢) وَمِنْهَا نُخْرِجُكُمْ تَارَةً أُخْرَىٰ (٣)",
+      "translation": "1-nji gysymlama: Sizi ýerden ýaratdyk. 2-nji gysymlama: Ýene oňa gaýtararys. 3-nji gysymlama: We ondan sizi ikinji gezek çykararys.",
+      "reference": "Taha süresi (20:55)"
+    },
+    {
+      "id": 73,
+      "category": "Maşgala we Jemi Dogalar",
+      "title": "Ene-ata Hakyna Doga",
+      "arabic": "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا",
+      "translation": "Eý Rabbim, çagalygymda meni mähir bilen terbiýeläp ösdürişleri ýaly, olara hem rehim et.",
+      "reference": "Isra süresi (17:24)"
+    },
+    {
+      "id": 74,
+      "category": "Tebigat we Howa",
+      "title": "Gün Batýan Wagtyndaky (Agşam) Doga",
+      "arabic": "اللّٰهُمَّ هٰذَا إِقْبَالُ لَيْلِكَ وَإِدْبَارُ نَهَارِكَ وَأَصْوَاتُ دُعَاتِكَ فَاغْفِرْ لِي",
+      "translation": "Eý Allam! Bu Seniň gijäňiň gelmegi, gündiziňiň gitmegi we Saňa doga edýänleriň sesleridir—meni bagyşla.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 75,
+      "category": "Tebigat we Howa",
+      "title": "Gijesine Aýy Görendäki Doga",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنْ شَرِّ هٰذَا الْغَاسِقِ",
+      "translation": "Şu garaňky gijäniň we aýyň erbetliginden Alladan penah soraýaryn.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 76,
+      "category": "Tebigat we Howa",
+      "title": "Gurakçylyk Wagtynda Ýagyş Soramak Dogasy",
+      "arabic": "اللّٰهُمَّ اسْقِنَا اللّٰهُمَّ أَغِثْنَا",
+      "translation": "Eý Allam! Bizi suwar; eý Allam! Bize medet ýagşyny ýagdyr.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 77,
+      "category": "Tebigat we Howa",
+      "title": "Aşa Köp Ýagyş Ýagandaky Doga",
+      "arabic": "اللّٰهُمَّ حَوَالَيْنَا وَلَا عَلَيْنَا، اللّٰهُمَّ عَلَى الْآكَامِ وَالظِّرَابِ وَبُطُونِ الْأَوْدِيَةِ وَمَنَابِتِ الشَّجَرِ",
+      "translation": "Eý Allam! Daş-töweregimize ýagdyr, üstümize däl. Ony depelere, daglara, jülgelere we agaçlaryň ösýän ýerlerine gönükdir.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 78,
+      "category": "Sapar we Mejlisler",
+      "title": "Mejlisden Turmagyň Dogasy (Kaffaratul Mejlis)",
+      "arabic": "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا أَنْتَ أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ",
+      "translation": "Eý Allam! Sen päksiň we hamd Saňa mahsusdyr. Şaýatlyk edýärin, Senden başga iläh ýok; Senden magfyret soraýaryn we Saňa toba edýärin.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 79,
+      "category": "Sapar we Mejlisler",
+      "title": "Bazara ýa-da Söwda Merkezine Girmegiň Dogasy",
+      "arabic": "لَا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ يُحْيِي وَيُمِيتُ وَهُوَ حَيٌّ لَّا يَمُوتُ بِيَدِهِ الْخَيْرُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ",
+      "translation": "Ýeke-täk Alladan başga iläh ýokdur, Onuň şärigi hem ýokdur. Ähli mülk we hamd Onuňkydyr; Ol direldýär we öldürýär, Özi ebedi diridir, ähli haýyr Onuň elindedir we Ol hemme zada kadyrdyr.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 80,
+      "category": "Maşgala we Jemi Dogalar",
+      "title": "Allanyň 99 Gözel Atlary (Esmaul Husna)",
+      "arabic": "هُوَ اللّٰهُ الَّذِي لَا إِلٰهَ إِلَّا هُوَ الرَّحْمٰنُ الرَّحِيمُ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ الْخَالِقُ الْبَارِئُ الْمُصَوِّرُ الْغَفَّارُ الْقَهَّارُ الْوَهَّابُ الرَّزَّاقُ الْفَتَّاحُ الْعَلِيمُ الْقَابِضُ الْبَاسِطُ الْخَافِضُ الرَّافِعُ الْمُعِزُّ الْمُذِلُّ السَّمِيعُ الْبَصِيرُ الْحَكَمُ الْعَدْلُ اللَّطِيفُ الْخَبِيرُ الْحَلِيمُ الْعَظِيمُ الْغَفُورُ الشَّكُورُ الْعَلِيُّ الْكَبِيرُ الْحَفِيظُ الْمُقِيتُ الْحَسِيبُ الْجَلِيلُ الْكَرِيمُ الرَّقِيبُ الْمُجِيبُ الْوَاسِعُ الْحَكَمُ الْوَدُودُ الْمَجِيدُ الْبَاعِثُ الشَّهِيدُ الْحَقُّ الْوَكِيلُ الْقَوِيُّ الْمَتِينُ الْوَلِيُّ الْحَمِيدُ الْمُحْصِي الْمُبْدِئُ الْمُعِيدُ الْمُحْيِي الْمُمِيتُ الْحَيُّ الْقَيُّومُ الْوَاجِدُ الْمَاجِدُ الْوَاحِدُ الصَّمَدُ الْقَادِرُ الْمُقْتَدِرُ الْمُقَدِّمُ الْمُؤَخِّرُ الْأَوَّلُ الْآخِرُ الظَّاهِرُ الْبَاطِنُ الْوَالِي الْمُتَعَالِي الْبَرُّ التَّوَّابُ الْمُنْتَقِمُ الْعَفُوُّ الرَّءُوفُ مَالِكُ الْمُلْكِ ذُو الْجَلَالِ وَالْإِكْرَامِ الْمُقْسِطُ الْجَامِعُ الْغَنِيُّ الْمُغْنِي الْمَانِعُ الضَّارُّ النَّافِعُ النُّورُ الْهَادِي الْبَدِيعُ الْبَاقِي الْوَارِثُ الرَّشِيدُ الصَّبُورُ",
+      "translation": "Alla Tagalanyň 99 gözel atlary; kim olary ýat tutsa, manysyna düşünip amal etse, jennete girer.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 81,
+      "category": "Gurbanlyk we Ýörite Wagtlar",
+      "title": "Gurbanlyk Malyny Ýatyrmagyň Dogasy",
+      "arabic": "إِنِّي وَجَّهْتُ وَجْهِيَ لِلَّذِي فَطَرَ السَّمَاوَاتِ وَالْأَرْضَ حَنِيفًا وَمَا أَنَا مِنَ الْمُشْرِكِينَ، إِنَّ صَلَاتِي وَنُسُكِي وَمَحْيَايَ وَمَمَاتِي لِلّٰهِ رَبِّ الْعَالَمِينَ لَا شَرِيكَ لَهُ وَبِذٰلِكَ أُمِرْتُ وَأَنَا مِنَ الْمُسْلِمِينَ، اللّٰهُمَّ مِنْكَ وَلَكَ",
+      "translation": "Elbetde, men ýüzümi asmanlary we ýeri ýaradan Zata haka meýilli bolan halda öwürdim; namazym, gurbanlygym, ýaşaýşym we ölümim älemleriň Rabbi Alla üçindir. Eý Allam, bu Sendendir we Sen üçindir.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 82,
+      "category": "Gurbanlyk we Ýörite Wagtlar",
+      "title": "Mal Damagyny Çalmagyň Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ اللّٰهُ أَكْبَرُ",
+      "translation": "Allanyň ady bilen, Alla Beýikdir.",
+      "reference": "Sahyh Buhari we Müslim"
+    },
+    {
+      "id": 83,
+      "category": "Gorag we Istigfar",
+      "title": "Seýýidul Istigfar (Istigfarlaryň Serdary)",
+      "arabic": "اللّٰهُمَّ أَنْتَ رَبِّي لَا إِلٰهَ إِلَّا أَنْتَ خَلَقْتَنِي وَأَنَا عَبْدُكَ وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+      "translation": "Eý Allam! Sen meniň Rabbimsiň, Senden başga iläh ýok. Meni Sen ýaratdyň we men Seniň bendäňdirin; güýjümiň ýetişinden Seniň ähtiň we wadaňdadyn. Eden erbet işlerimden Senden penah soraýaryn, maňa beren nygmatlaryňy ykrar edýärin we günälerime boýun bolýaryn—meni bagyşla, çünki günäleri Senden başga geçýän ýokdur.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 84,
+      "category": "Maşgala we Jemi Dogalar",
+      "title": "Istihara Dogasy (Haýyrly Ýol Soramak)",
+      "arabic": "اللّٰهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ وَتَعْلَمُ وَلَا أَعْلَمُ وَأَنْتَ عَلَّامُ الْغُيُوبِ، اللّٰهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ شَرٌّ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ وَاقْدُرْ لِيَ الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ",
+      "translation": "Eý Allam! Ylmyň bilen Senden ýagşylyk soraýaryn we gudratyň bilen medet dileýärin; eger bu iş dinim, durmuşym we akybetim üçin haýyrly bolsa ony maňa nesip we aňsat et, eger zyýanly bolsa ony menden daşlaşdyryp, nirede bolsa maňa ýagşylygy takdyr et.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 85,
+      "category": "Maşgala we Jemi Dogalar",
+      "title": "Ähli Ýagşylyklary Jemleýän Doga",
+      "arabic": "اللّٰهُمَّ إِنَّا نَسْأَلُكَ مِنْ خَيْرِ مَا سَأَلَكَ مِنْهُ نَبِيُّكَ مُحَمَّدٌ صَلَّى اللّٰهُ عَلَيْهِ وَسَلَّمَ وَنَعُوذُ بِكَ مِنْ شَرِّ مَا اسْتَعَاذَ مِنْهُ نَبِيُّكَ مُحَمَّدٌ صَلَّى اللّٰهُ عَلَيْهِ وَسَلَّمَ وَأَنْتَ الْمُسْتَعَانُ وَعَلَيْكَ الْبَلَاغُ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ",
+      "translation": "Eý Allam! Pygamberiň Muhammet sallallahu aleýhi wesellemiň Senden soran ähli ýagşylyklaryny soraýarys we ol zadyň penah dilän ähli erbetliklerinden Senden penah dileýäris.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 86,
+      "category": "Gorag we Istigfar",
+      "title": "Gahar Gelendäki Doga",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+      "translation": "Kowulan şeýtanyň erbetliginden Alladan penah soraýaryn.",
+      "reference": "Sahyh Buhari we Müslim"
+    },
+    {
+      "id": 87,
+      "category": "Gorag we Istigfar",
+      "title": "Gijesine It Üýrende Okalýan Doga",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+      "translation": "Kowulan şeýtanyň erbetliginden Alladan penah soraýaryn.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 88,
+      "category": "Gorag we Istigfar",
+      "title": "Eşek Aňňyranda Okalýan Doga",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+      "translation": "Kowulan şeýtanyň erbetliginden Alladan penah soraýaryn.",
+      "reference": "Sahyh Buhari we Müslim"
+    },
+    {
+      "id": 89,
+      "category": "Sapar we Mejlisler",
+      "title": "Myhmany Garşy Almak Dogasy",
+      "arabic": "أَهْلًا وَسَهْلًا وَمَرْحَبًا",
+      "translation": "Öz maşgalaňyzyň arasyna hoş geldiňiz, arkaýyn boluň we merhaba.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 90,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Bir Iş Etmegi Niýet Edende Aýdylýan Söz",
+      "arabic": "إِنْ شَاءَ اللّٰهُ",
+      "translation": "Alla islese.",
+      "reference": "Kehf süresi (18:24)"
+    },
+    {
+      "id": 91,
+      "category": "Gorag we Istigfar",
+      "title": "Ertirlik we Agşamlyk Doga",
+      "arabic": "اللّٰهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ",
+      "translation": "Eý Allam! Seniň pazlyň bilen daň atyrdyk we Seniň pazlyň bilen agşam saldyk; Seniň bilen diridiris, Seniň bilen öleris we gaýdyp barmak hem Seniň huzuryňdadyr.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 92,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Uklamazyň Öňüsyrasyndaky Doga (2)",
+      "arabic": "اللّٰهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ",
+      "translation": "Eý Allam! Bendeleriňi gaýtadan direltjek günüňde meni Öz azabyňdan gora.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 93,
+      "category": "Sapar we Mejlisler",
+      "title": "Musulman Doganynyň Gülenini Görendäki Doga",
+      "arabic": "أَضْحَكَ اللّٰهُ سِنَّكَ",
+      "translation": "Alla sizi hemişe şadyýan we ýylgyryp duran etsin.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 94,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Näsag Kişi Bilen Bile Naharlanandaky Doga",
+      "arabic": "بِسْمِ اللّٰهِ ثِقَةً بِاللّٰهِ وَتَوَكُّلًا عَلَيْهِ",
+      "translation": "Allanyň ady bilen, Allaha doly ynanan we Oňa töwekgel eden halda (başlaýaryn).",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 95,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Begençli Waka Bolup Geçendäki Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ",
+      "translation": "Öz nygmaty bilen ýagşy işler amala aşýan Allaha hamd bolsun.",
+      "reference": "Sünen Ibn Maja"
+    },
+    {
+      "id": 96,
+      "category": "Gorag we Istigfar",
+      "title": "Göwne Erbet Weswese Gelendäki Doga",
+      "arabic": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ، آمَنْتُ بِاللّٰهِ وَرُسُلِهِ",
+      "translation": "Kowulan şeýtandan Alladan penah soraýaryn; Allaha we Onuň pygamberlerine iman getirdim.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 97,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Musybat Ýetende Okalýan Doga",
+      "arabic": "اللّٰهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِّنْهَا",
+      "translation": "Eý Allam! Maňa şu musybatymda sogap ber we onuň ýerine ondan has gowusyny ber.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 98,
+      "category": "Jynaza we Ahyret",
+      "title": "Imanda Berk Durmak we Haýyrly Akybet Dogasy",
+      "arabic": "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَّدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ",
+      "translation": "Eý Rabbimiz, bizi dogry ýola gönükdireniňden soň kalplarymyzy gyşartma we bize Öz huzuryňdan rehmet eçil; elbetde Sen köp nygmat berijisiň.",
+      "reference": "Ali Imran süresi (3:8)"
+    },
+    {
+      "id": 99,
+      "category": "Namaz we Azan",
+      "title": "Kawma Dogasy (2)",
+      "arabic": "رَبَّنَا وَلَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُّبَارَكًا فِيهِ",
+      "translation": "Eý Rabbimiz, Saňa köp, päkize we bereketli hamdlar bolsun.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 100,
+      "category": "Tebigat we Howa",
+      "title": "Gün Dogandaky Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي أَقَالَنَا يَوْمَنَا هٰذَا وَلَمْ يُهْلِكْنَا بِذُنُوبِنَا",
+      "translation": "Bize şu täze güni bagyş eden we günälerimiz sebäpli bizi heläk etmedik Allaha hamd bolsun.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 101,
+      "category": "Oraza we Remezan",
+      "title": "Agyz Açandan Soňky Doga",
+      "arabic": "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللّٰهُ",
+      "translation": "Suwsuzlyk gitdi, damarlar öllendi we inşalla sogap ýazyldy.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 102,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Täze Eşik Geýmegiň Dogasy",
+      "arabic": "الْحَمْدُ لِلّٰهِ الَّذِي كَسَانِي مَا أُوَارِي بِهِ عَوْرَتِي وَأَتَجَمَّلُ بِهِ فِي حَيَاتِي",
+      "translation": "Owradymy ýapýan we durmuşymda bezelenýän lybasy maňa geýdiren Allaha hamd bolsun.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 103,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Myhmançylykda Nahar Iýenden Soňky Doga (2)",
+      "arabic": "أَكَلَ طَعَامَكُمُ الْأَبْرَارُ وَصَلَّتْ عَلَيْكُمُ الْمَلَائِكَةُ وَأَفْطَرَ عِنْدَكُمُ الصَّائِمُونَ",
+      "translation": "Tagamyňyzy ýagşy kişiler iýsin, perişdeler hakyňyza rehmet dogasyny etsin we orazaly adamlar ýanyňyzda agyz açsyn.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 104,
+      "category": "Sapar we Mejlisler",
+      "title": "Sapara Başlamagyň Doly Dogasy",
+      "arabic": "اللّٰهُ أَكْبَرُ (٣) سُبْحَانَ الَّذِي سَخَّرَ لَنَا هٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنْقَلِبُونَ، اللّٰهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هٰذَا الْبِرَّ وَالتَّقْوَىٰ وَمِنَ الْعَمَلِ مَا تَرْضَىٰ، اللّٰهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هٰذَا وَاطْوِ عَنَّا بُعْدَهُ، اللّٰهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ وَالْخَلِيفَةُ فِي الْأَهْلِ، اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ وَكَآبَةِ الْمَنْظَرِ وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ",
+      "translation": "Alla Beýikdir (3 gezek). Eý Allam, bu saparymyzda Senden ýagşylyk, takwa we Özüň razy boljak amallary soraýarys; saparymyzy aňsat we ýakyn et. Sapardaky ýoldaşymyz hem, maşgalamyzyň goragçysy hem Özüňsiň.",
+      "reference": "Sahyh Müslim"
+    },
+    {
+      "id": 105,
+      "category": "Gorag we Istigfar",
+      "title": "Din, Jan, Maşgala we Mal-mülk Goragy Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ عَلَىٰ دِينِي وَنَفْسِي وَوَلَدِي وَأَهْلِي وَمَالِي",
+      "translation": "Dinim, janym, perzentlerim, maşgalam we mal-mülküm üstüne Allanyň ady bilen (penah soraýaryn). (Irden we agşam 3 gezek okalýar).",
+      "reference": "Kenzul Ummal"
+    },
+    {
+      "id": 106,
+      "category": "Gorag we Istigfar",
+      "title": "Her Bir Duýdansyz Zyýandan Goranmak Dogasy",
+      "arabic": "بِسْمِ اللّٰهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+      "translation": "Ady bilen ýerde-de, asmanda-da hiç bir zat zyýan ýetirip bilmeýän Allanyň ady bilen başlaýaryn; Ol Eşidiji we Bilijidir. (Irden we agşam 3 gezek okalýar).",
+      "reference": "Sünen Ebu Dawud we Tirmizi"
+    },
+    {
+      "id": 107,
+      "category": "Gorag we Istigfar",
+      "title": "Kyýamat Gününde Allanyň Razylygyny Tapmak Dogasy",
+      "arabic": "رَضِيتُ بِاللّٰهِ رَبًّا وَبِالْإِسْلَامِ دِينًا وَبِمُحَمَّدٍ صَلَّى اللّٰهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+      "translation": "Allany Rabbim diýip, Yslamy dinim diýip we Muhammet sallallahu aleýhi wesellemi pygamberim diýip razy boldum. (Ertir we agşam namazlaryndan soň 3 gezek okalýar).",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 108,
+      "category": "Gorag we Istigfar",
+      "title": "Gam-gussadan we Bergiden Gutulmak Dogasy",
+      "arabic": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ",
+      "translation": "Eý Allam! Gam-gussadan, ejizlik we ýaltalykdan, gorkaklyk we husytlykdan hem-de berginiň agyrlygyndan we adamlaryň zulumyndan Senden penah soraýaryn.",
+      "reference": "Sünen Ebu Dawud"
+    },
+    {
+      "id": 109,
+      "category": "Gündelik Durmuş we Öý",
+      "title": "Uklamazyň Öňüsyrasyndaky Doga (3)",
+      "arabic": "بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي وَبِكَ أَرْفَعُهُ إِنْ أَمْسَكْتَ نَفْسِي فَارْحَمْهَا وَإِنْ أَرْسَلْتَهَا فَاحْفَظْهَا بِمَا تَحْفَظُ بِهِ عِبَادَكَ الصَّالِحِينَ",
+      "translation": "Eý Rabbim, Seniň adyň bilen ýanbaşladym we Seniň adyň bilen turaryn; eger janymy alsaň oňa rehim et, eger goýberseň salyh bendeleriňi saklaýşyň ýaly ony goragly sakla.",
+      "reference": "Sahyh Buhari"
+    },
+    {
+      "id": 110,
+      "category": "Tebigat we Howa",
+      "title": "Gök Gübürdändäki Doga",
+      "arabic": "اللّٰهُمَّ لَا تَقْتُلْنَا بِغَضَبِكَ وَلَا تُهْلِكْنَا بِعَذَابِكَ وَعَافِنَا قَبْلَ ذٰلِكَ",
+      "translation": "Eý Allam! Bizi gazabyň bilen öldürme, azabyň bilen heläk etme we mundan öň bize saglyk-amanlyk ber.",
+      "reference": "Sünen Tirmizi"
+    },
+    {
+      "id": 111,
+      "category": "Kynçylyk we Saglyk",
+      "title": "Halanmaýan Ýagdaýa Duş Gelendäki Doga",
+      "arabic": "الْحَمْدُ لِلّٰهِ عَلَىٰ كُلِّ حَالٍ",
+      "translation": "Her bir ýagdaýda hem Allaha hamd bolsun.",
+      "reference": "Sünen Ibn Maja"
+    },
+    {
+      "id": 112,
+      "category": "Gorag we Istigfar",
+      "title": "Ýangyn Çykanda Aýdylýan Zikir",
+      "arabic": "اللّٰهُ أَكْبَرُ اللّٰهُ أَكْبَرُ اللّٰهُ أَكْبَرُ",
+      "translation": "Alla Beýikdir, Alla Beýikdir, Alla Beýikdir.",
+      "reference": "At-Tabarani"
+    },
+    {
+      "id": 113,
+      "category": "Gorag we Istigfar",
+      "title": "Ebu Derda (r.a.) Gorag Dogasy",
+      "arabic": "اللّٰهُمَّ أَنْتَ رَبِّي لَا إِلٰهَ إِلَّا أَنْتَ عَلَيْكَ تَوَكَّلْتُ وَأَنْتَ رَبُّ الْعَرْشِ الْعَظِيمِ، مَا شَاءَ اللّٰهُ كَانَ وَمَا لَمْ يَشَأْ لَمْ يَكُنْ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ الْعَلِيِّ الْعَظِيمِ، أَعْلَمُ أَنَّ اللّٰهَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ وَأَنَّ اللّٰهَ قَدْ أَحَاطَ بِكُلِّ شَيْءٍ عِلْمًا، اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي وَمِنْ شَرِّ كُلِّ دَابَّةٍ أَنْتَ آخِذٌ بِنَاصِيَتِهَا إِنَّ رَبِّي عَلَىٰ صِرَاطٍ مُّسْتَقِيمٍ",
+      "translation": "Eý Allam! Sen meniň Rabbimsiň, Senden başga iläh ýok. Saňa töwekgel etdim we Sen Beýik Arşyň Rabbisiň. Öz nebsimiň erbetliginden we maňlaýy Seniň elinde bolan her bir jandaryň zyýanyndan Senden penah soraýaryn.",
+      "reference": "Al-Ezkar (Imam Newawi)"
+    },
+    {
+      "id": 114,
+      "category": "Gurbanlyk we Ýörite Wagtlar",
+      "title": "Gurbanlyk Kesilenden Soňky Doga",
+      "arabic": "اللّٰهُمَّ تَقَبَّلْهُ مِنِّي كَمَا تَقَبَّلْتَ مِنْ حَبِيبِكَ مُحَمَّدٍ وَخَلِيلِكَ إِبْرَاهِيمَ عَلَيْهِمَا الصَّلَاةُ وَالسَّلَامُ",
+      "translation": "Eý Allam! Söýgüli Pygamberiň Muhammet we dostuň Ybraýym aleýhimessalamdan kabul edişiň ýaly, menden hem bu gurbanlygy kabul et.",
+      "reference": "Gurbanlyk Dogasy"
+    },
+    {
+      "id": 115,
+      "category": "Gurbanlyk we Ýörite Wagtlar",
+      "title": "Gurhany Kerimi Hatym Edendäki Doga",
+      "arabic": "اللّٰهُمَّ آنِسْ وَحْشَتِي فِي قَبْرِي، اللّٰهُمَّ ارْحَمْنِي بِالْقُرْآنِ الْعَظِيمِ وَاجْعَلْهُ لِي إِمَامًا وَنُورًا وَهُدًى وَرَحْمَةً، اللّٰهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلَاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ الْعَالَمِينَ",
+      "translation": "Eý Allam! Gabrymdaky ýalňyzlygymy Gurhan bilen mähirli et. Beýik Gurhanyň hormatyna maňa rehim et we ony meniň üçin ýolbaşçy, nur, hidaýat we rehmet et; unudanlarymy ýatlat, bilmediklerimi öwret we ony meniň peýdama delil et, eý älemleriň Rabbi.",
+      "reference": "Hatmy Gurhan Dogasy"
+    }
+  ]
+}
