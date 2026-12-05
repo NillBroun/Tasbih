@@ -296,7 +296,7 @@ const List<RegionInfo> kGlobalRegions = [
 ];
 
 // ============================================================================
-// 2. OFFLINE SOLAR, HIJRI & SUNNAH FASTING ENGINE
+// 2. OFFLINE SOLAR, HIJRI & SUNNAH FASTING ENGINE (WITH LIVE MM:SS COUNTDOWN)
 // ============================================================================
 
 class DailySolarTimes {
@@ -320,6 +320,7 @@ class DailySolarTimes {
 class LiveTimingStatus {
   final String icon;
   final String label;
+  final String countdownMmSs;
   final String colorHex;
   final bool isForbidden;
   final String dayPhase;
@@ -329,6 +330,7 @@ class LiveTimingStatus {
   const LiveTimingStatus({
     required this.icon,
     required this.label,
+    required this.countdownMmSs,
     required this.colorHex,
     required this.isForbidden,
     required this.dayPhase,
@@ -427,10 +429,16 @@ class SolarEngine {
     return '${h12.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')} $period';
   }
 
-  /// Checks if a Hijri date is one of the Sunnah Fasting days:
-  /// Ayyam al-Beed (13, 14, 15), Ashura (9, 10 Muharram), Arafah (9 Dhul Hijjah), Shawwal (2-7)
+  static String formatCountdownMmSs(int currentSecOfDay, int targetMinOfDay) {
+    final int targetSecOfDay = targetMinOfDay * 60;
+    final int rem = (targetSecOfDay - currentSecOfDay).clamp(0, 86400);
+    final int m = rem ~/ 60;
+    final int s = rem % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
   static String? getSunnahFastReason(HijriCalendar hijri) {
-    if (hijri.hMonth == 9) return null; // Ramadan is obligatory
+    if (hijri.hMonth == 9) return null;
     if (hijri.hMonth == 1 && (hijri.hDay == 9 || hijri.hDay == 10)) {
       return 'Ashura Fast (${hijri.hDay} Muharram)';
     }
@@ -454,6 +462,7 @@ class SolarEngine {
   }) {
     final now = nowInRegion(region);
     final int currentMin = now.hour * 60 + now.minute;
+    final int currentSec = currentMin * 60 + now.second;
     final times = calculate(now, region, manualOffsetMinutes);
 
     DateTime hijriBaseDate = DateTime(now.year, now.month, now.day);
@@ -487,6 +496,7 @@ class SolarEngine {
       return LiveTimingStatus(
         icon: '⛔',
         label: 'Sunrise (No Salah)',
+        countdownMmSs: formatCountdownMmSs(currentSec, times.sunriseMin + 15),
         colorHex: '#FB7185',
         isForbidden: true,
         dayPhase: 'sunrise',
@@ -500,6 +510,7 @@ class SolarEngine {
       return LiveTimingStatus(
         icon: '⛔',
         label: 'Zawwal (No Salah)',
+        countdownMmSs: formatCountdownMmSs(currentSec, times.solarNoonMin + 8),
         colorHex: '#FB7185',
         isForbidden: true,
         dayPhase: 'midday',
@@ -512,6 +523,7 @@ class SolarEngine {
       return LiveTimingStatus(
         icon: '⛔',
         label: 'Sunset (No Salah)',
+        countdownMmSs: formatCountdownMmSs(currentSec, times.sunsetMin),
         colorHex: '#FB7185',
         isForbidden: true,
         dayPhase: 'sunset',
@@ -521,10 +533,10 @@ class SolarEngine {
     }
 
     if (currentMin >= times.sehriEndMin && currentMin < times.fajrStartMin) {
-      final int rem = times.fajrStartMin - currentMin;
       return LiveTimingStatus(
         icon: '⏳',
-        label: 'Fajr in ${rem}m (Pause)',
+        label: 'Fajr Pause',
+        countdownMmSs: formatCountdownMmSs(currentSec, times.fajrStartMin),
         colorHex: '#FBBF24',
         isForbidden: false,
         dayPhase: 'sunrise',
@@ -536,10 +548,10 @@ class SolarEngine {
     if ((isRamadan || isSunnahFast) &&
         currentMin >= times.sehriEndMin - 30 &&
         currentMin < times.sehriEndMin) {
-      final int rem = times.sehriEndMin - currentMin;
       return LiveTimingStatus(
         icon: '🥣',
-        label: 'Sehri: ${rem}m left',
+        label: 'Sehri Left',
+        countdownMmSs: formatCountdownMmSs(currentSec, times.sehriEndMin),
         colorHex: '#38BDF8',
         isForbidden: false,
         dayPhase: 'night',
@@ -552,6 +564,7 @@ class SolarEngine {
       return LiveTimingStatus(
         icon: '🍽️',
         label: 'Iftar Now (${formatMinutes12h(times.sunsetMin)})',
+        countdownMmSs: '',
         colorHex: '#34D399',
         isForbidden: false,
         dayPhase: 'sunset',
@@ -560,12 +573,12 @@ class SolarEngine {
       );
     }
 
-    // Daytime (Fajr Start to Sunset): Show Salah Open / Sunnah Fast
     if (currentMin >= times.fajrStartMin && currentMin < times.sunsetMin) {
       if (isSunnahFast) {
         return LiveTimingStatus(
           icon: '✨',
           label: 'Sunnah Fast • Salah Open',
+          countdownMmSs: '',
           colorHex: '#34D399',
           isForbidden: false,
           dayPhase: phase,
@@ -582,6 +595,7 @@ class SolarEngine {
       return LiveTimingStatus(
         icon: openIcon,
         label: 'Salah Open',
+        countdownMmSs: '',
         colorHex: '#F8FAFC',
         isForbidden: false,
         dayPhase: phase,
@@ -590,10 +604,10 @@ class SolarEngine {
       );
     }
 
-    // Nighttime (After Iftar + 30m until Fajr): Return empty label so center stays clean
     return LiveTimingStatus(
       icon: '',
       label: '',
+      countdownMmSs: '',
       colorHex: '#F8FAFC',
       isForbidden: false,
       dayPhase: 'night',
@@ -604,7 +618,7 @@ class SolarEngine {
 }
 
 // ============================================================================
-// 3. NATIVE AUDIO CHANNEL & NOTIFICATION SERVICE (7 ALERTS + SUNNAH FASTING)
+// 3. NATIVE AUDIO CHANNEL & NOTIFICATION SERVICE
 // ============================================================================
 
 class NotificationService {
@@ -634,7 +648,6 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// Direct Native MediaPlayer call (plays target_chime.mp3 reliably on every Android version)
   Future<void> playRawTone(String rawNameWithoutExt) async {
     try {
       await _audioChannel.invokeMethod('playRaw', {'name': rawNameWithoutExt});
@@ -672,7 +685,6 @@ class NotificationService {
         final solar =
             SolarEngine.calculate(targetDate, region, manualOffsetMinutes);
 
-        // Determine Hijri date for this daytime (fasting day)
         final hijriDayDate = DateTime(
                 targetDate.year, targetDate.month, targetDate.day)
             .add(Duration(days: hijriDayAdjustment));
@@ -724,12 +736,11 @@ class NotificationService {
           }
         }
 
-        // Stage 1 of Sunnah Fasting: Night Preparation Reminder after Maghrib of the evening before
         if (isSunnahDay && dayOffset > 0) {
           final prevDate = now.add(Duration(days: dayOffset - 1));
           final prevSolar =
               SolarEngine.calculate(prevDate, region, manualOffsetMinutes);
-          final prepMin = prevSolar.sunsetMin + 25; // ~25 mins after Maghrib
+          final prepMin = prevSolar.sunsetMin + 25;
           final prepScheduled = tz.TZDateTime(
             location,
             prevDate.year,
@@ -761,7 +772,6 @@ class NotificationService {
           }
         }
 
-        // 1. Sehri Start Reminder (60 mins before Sehri ends) -> Active if toggle ON OR on Sunnah Fast morning
         if (alertSehriStart || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin - 60,
@@ -776,7 +786,6 @@ class NotificationService {
           );
         }
 
-        // 2. Sehri Ending Warning (20 mins before Sehri ends)
         if (alertSehriWarning || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin - 20,
@@ -789,7 +798,6 @@ class NotificationService {
           );
         }
 
-        // 3. Sehri Stop / End Alert (Exact Sehri end, 3 mins before Fajr)
         if (alertSehriStop || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin,
@@ -802,7 +810,6 @@ class NotificationService {
           );
         }
 
-        // 4. Fajr Start / Azan Alert (3 mins after Sehri ends)
         if (alertFajrAzan) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.fajrStartMin,
@@ -815,7 +822,6 @@ class NotificationService {
           );
         }
 
-        // 5. Iftar / Sunset Takbir Alert -> Active if toggle ON OR on Sunnah Fast evening
         if (alertIftarTakbir || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sunsetMin,
@@ -830,7 +836,6 @@ class NotificationService {
           );
         }
 
-        // 6. Forbidden Salah Times (Sunrise, Zawwal, Sunset)
         if (alertForbiddenTimes) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sunriseMin,
@@ -931,7 +936,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   int _manualTimeOffset = 0;
   int _hijriDayOffset = 0;
 
-  // Audio Alerts & Sunnah Fasting Toggles
   bool _alertSehriStart = true;
   bool _alertSehriWarning = true;
   bool _alertSehriStop = true;
@@ -942,6 +946,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   bool _alertSunnahFasting = true;
 
   Timer? _clockTimer;
+  int _lastWidgetSyncMinute = -1;
   late LiveTimingStatus _liveStatus;
 
   static const List<DhikrItem> _defaultDhikrs = [
@@ -1003,8 +1008,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     );
     _loadData();
 
-    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _refreshLiveStatusAndWidget();
+    // Update UI every 1 second so live MM:SS countdown ticks smoothly in the app
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _refreshLiveStatus(syncWidgetAlso: false);
     });
   }
 
@@ -1018,7 +1024,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refreshLiveStatusAndWidget();
+      _refreshLiveStatus(syncWidgetAlso: true);
     }
   }
 
@@ -1151,7 +1157,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
     if (mounted) {
       setState(() {});
-      _refreshLiveStatusAndWidget();
+      _refreshLiveStatus(syncWidgetAlso: true);
       _rescheduleNotifications();
     }
   }
@@ -1186,7 +1192,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await prefs.setBool('alert_sunnah_fasting', _alertSunnahFasting);
   }
 
-  void _refreshLiveStatusAndWidget() {
+  void _refreshLiveStatus({bool syncWidgetAlso = false}) {
     _ensureDateRollover();
     final combinedToday = _totalTodayAcrossAllDhikrs;
     _weeklyHistory[_todayKey()] = combinedToday;
@@ -1203,13 +1209,18 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         _liveStatus = status;
       });
     }
-    WidgetSyncService.sync(
-      totalTodayAllDhikrs: combinedToday,
-      region: region,
-      manualOffset: _manualTimeOffset,
-      hijriOffset: _hijriDayOffset,
-      sunnahFastingEnabled: _alertSunnahFasting,
-    );
+
+    final nowMin = DateTime.now().minute;
+    if (syncWidgetAlso || nowMin != _lastWidgetSyncMinute) {
+      _lastWidgetSyncMinute = nowMin;
+      WidgetSyncService.sync(
+        totalTodayAllDhikrs: combinedToday,
+        region: region,
+        manualOffset: _manualTimeOffset,
+        hijriOffset: _hijriDayOffset,
+        sunnahFastingEnabled: _alertSunnahFasting,
+      );
+    }
   }
 
   void _rescheduleNotifications() {
@@ -1360,6 +1371,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         : 0.0;
     final bool isTargetHit = currentSession >= currentDhikr.target;
 
+    final String statusDisplay = _liveStatus.countdownMmSs.isNotEmpty
+        ? '${_liveStatus.icon} ${_liveStatus.label} (${_liveStatus.countdownMmSs})'
+        : '${_liveStatus.icon} ${_liveStatus.label}';
+
     return Builder(
       builder: (navContext) => Scaffold(
         backgroundColor: _bgColor,
@@ -1402,7 +1417,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             children: [
                               if (_liveStatus.label.isNotEmpty) ...[
                                 Text(
-                                  '${_liveStatus.icon} ${_liveStatus.label}',
+                                  statusDisplay,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1725,7 +1740,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           setState(fn);
           setModalState(() {});
           _saveAll();
-          _refreshLiveStatusAndWidget();
+          _refreshLiveStatus(syncWidgetAlso: true);
         }
 
         return Scaffold(
@@ -1743,7 +1758,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // 1. DAILY DUAS & LANGUAGE SELECTOR
               _sectionHeader('Daily Duas & Language'),
               _settingsCard(
                 child: Column(
@@ -1806,7 +1820,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 2. AUDIO ALERTS & SUNNAH FASTING NOTIFICATIONS
               _sectionHeader('Audio Alerts & Notifications'),
               _settingsCard(
                 child: ListTile(
@@ -1841,7 +1854,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 3. DHIKR COLLECTION
               _sectionHeader('Dhikr Collection'),
               _settingsCard(
                 child: ListTile(
@@ -1875,7 +1887,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 4. LOCATION & SOLAR SYNC
               _sectionHeader('Location, Timezone & Solar Sync'),
               _settingsCard(
                 child: Padding(
@@ -2043,7 +2054,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 5. APPEARANCE & FONT SCALING
               _sectionHeader('Appearance & Font Scaling'),
               _settingsCard(
                 child: Padding(
@@ -2098,7 +2108,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 6. LAST 7 DAYS PROGRESS
               _sectionHeader('Last 7 Days Progress (All Dhikrs)'),
               _settingsCard(
                 child: Padding(
@@ -2109,7 +2118,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 7. ABOUT TASBIH
               _sectionHeader('About Tasbih'),
               _settingsCard(
                 child: Padding(
@@ -2202,7 +2210,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   // ==========================================================================
   // CLEAN AUDIO ALERTS & SUNNAH FASTING NOTIFICATIONS SCREEN
-  // (No #1-#7 badges, no .mp3 names, no Preview Tone buttons)
   // ==========================================================================
 
   Widget _buildAudioAlertsPage() {
@@ -2216,7 +2223,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           setState(fn);
           setAlertState(() {});
           _saveAll();
-          _refreshLiveStatusAndWidget();
+          _refreshLiveStatus(syncWidgetAlso: true);
           if (reschedule) {
             _rescheduleNotifications();
           }
@@ -2985,7 +2992,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             _regionIndex = entry.key;
                           });
                           _saveAll();
-                          _refreshLiveStatusAndWidget();
+                          _refreshLiveStatus(syncWidgetAlso: true);
                           Navigator.pop(sheetCtx);
                           onSelected();
                         },
@@ -3139,7 +3146,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                       });
                                       setMgrState(() {});
                                       _saveAll();
-                                      _refreshLiveStatusAndWidget();
+                                      _refreshLiveStatus(syncWidgetAlso: true);
                                     },
                                     child: const Text('Delete',
                                         style: TextStyle(
