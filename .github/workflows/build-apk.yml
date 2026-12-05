@@ -57,7 +57,7 @@ jobs:
               canvas.save(dst)
           ' || cp assets/icon/app_icon.png assets/icon/app_icon_padded.png
 
-      - name: Generate Android Platform Files, Native Audio Channel & 4x1 Rounded Scenic Widget
+      - name: Generate Android Platform Files, Native Audio Channel & 4x1 Live-Countdown Scenic Widget
         run: |
           flutter create . --platforms=android --org com.ahm --project-name tasbih
 
@@ -135,21 +135,21 @@ jobs:
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
 
-          # Borderless Dark Scrim Overlay (No white stroke line!)
+          # Borderless Dark Scrim Overlay (Zero white border lines)
           cat << 'EOF' > android/app/src/main/res/drawable/widget_scrim_overlay.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
               <gradient
                   android:angle="0"
                   android:startColor="#730A0E14"
-                  android:centerColor="#400A0E14"
+                  android:centerColor="#450A0E14"
                   android:endColor="#730A0E14"
                   android:type="linear" />
               <corners android:radius="20dp" />
           </shape>
           EOF
 
-          # RelativeLayout 4x1 Widget: Guarantees exact 4-corner alignment + Dead-Center status
+          # RelativeLayout 4x1 Widget: 4-corner alignment + Dead-Center 2-Line Status & Live MM:SS Chronometer
           cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget_layout.xml
           <?xml version="1.0" encoding="utf-8"?>
           <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -186,7 +186,7 @@ jobs:
                       android:shadowDx="1"
                       android:shadowDy="1"
                       android:shadowRadius="3"
-                      android:text="🌅 06:27 AM"
+                      android:text="🌅 06:19 AM"
                       android:textColor="#FDE68A"
                       android:textSize="9.5sp"
                       android:textStyle="bold" />
@@ -203,28 +203,52 @@ jobs:
                       android:shadowDx="1"
                       android:shadowDy="1"
                       android:shadowRadius="3"
-                      android:text="🌇 05:11 PM"
+                      android:text="🌇 05:08 PM"
                       android:textColor="#FDBA74"
                       android:textSize="9.5sp"
                       android:textStyle="bold" />
 
-                  <!-- Dead-Center (Vertical & Horizontal): Daytime Salah / Alert Status -->
-                  <TextView
-                      android:id="@+id/tv_live_status"
+                  <!-- Dead-Center Container: Top Line Status Label + Bottom Line Live MM:SS Timer -->
+                  <LinearLayout
+                      android:id="@+id/center_status_box"
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_centerInParent="true"
-                      android:ellipsize="end"
                       android:gravity="center"
-                      android:maxLines="1"
-                      android:shadowColor="#E6000000"
-                      android:shadowDx="1"
-                      android:shadowDy="1"
-                      android:shadowRadius="4"
-                      android:text="☀️ Salah Open"
-                      android:textColor="#FFFFFF"
-                      android:textSize="12sp"
-                      android:textStyle="bold" />
+                      android:orientation="vertical">
+
+                      <TextView
+                          android:id="@+id/tv_live_status"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:ellipsize="end"
+                          android:gravity="center"
+                          android:maxLines="1"
+                          android:shadowColor="#E6000000"
+                          android:shadowDx="1"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:text="⛔ Sunrise (No Salah)"
+                          android:textColor="#FB7185"
+                          android:textSize="11.5sp"
+                          android:textStyle="bold" />
+
+                      <Chronometer
+                          android:id="@+id/chrono_countdown"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="1dp"
+                          android:countDown="true"
+                          android:gravity="center"
+                          android:shadowColor="#E6000000"
+                          android:shadowDx="1"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13sp"
+                          android:textStyle="bold"
+                          android:visibility="gone" />
+                  </LinearLayout>
 
                   <!-- Bottom-Left Corner: Tasbih Icon + Today Count -->
                   <TextView
@@ -299,7 +323,7 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
 
-          # Autonomous Native Kotlin Engine: Rounded Bitmap Clipper + Solar + Hijri + Sunnah Fast + AlarmManager
+          # Autonomous Native Kotlin Engine: Rounded Bitmap Clipper + Live MM:SS Chronometer + Exact Alarm Transitions
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihWidgetProvider.kt
           package com.ahm.tasbih
 
@@ -320,6 +344,7 @@ jobs:
           import android.graphics.Rect
           import android.graphics.RectF
           import android.os.Build
+          import android.os.SystemClock
           import android.view.View
           import android.widget.RemoteViews
           import java.text.SimpleDateFormat
@@ -368,7 +393,6 @@ jobs:
                       }
                   }
 
-                  // Creates a true rounded-corner Bitmap with zero border lines
                   fun getRoundedScenicBitmap(context: Context, resId: Int): Bitmap? {
                       return try {
                           val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
@@ -439,6 +463,7 @@ jobs:
 
                   val tz = try { TimeZone.getTimeZone(tzId) } catch (e: Exception) { TimeZone.getDefault() }
                   val cal = Calendar.getInstance(tz)
+                  val nowMillis = cal.timeInMillis
                   val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.format(cal.time)
                   val savedDateKey = prefs.getString("today_date_key", todayKey) ?: todayKey
                   val todayCountOnly = if (savedDateKey == todayKey) {
@@ -449,7 +474,7 @@ jobs:
 
                   val currentMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
                   val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
-                  val tzOffsetHours = tz.getOffset(cal.timeInMillis) / 3600000.0
+                  val tzOffsetHours = tz.getOffset(nowMillis) / 3600000.0
 
                   // Solar calculation matching Flutter engine
                   val gamma = (2.0 * Math.PI / 365.0) * (dayOfYear - 1)
@@ -476,14 +501,28 @@ jobs:
                   val sehriEndMin = fajrStartMin - 3
                   val noonMin = noonMinutes.toInt() + manualOffset
                   val zawwalStartMin = noonMin - 8
+                  val zawwalEndMin = noonMin + 8
                   val asrStartMin = noonMin + ((sunsetMin - noonMin) * 0.56).toInt()
 
                   val sunriseText = "🌅 ${format12h(sunriseMin)}"
                   val sunsetText = "🌇 ${format12h(sunsetMin)}"
 
+                  // Helper to get exact wall-clock epoch millis for a minute-of-day today
+                  fun millisAtMinute(targetMinuteOfDay: Int): Long {
+                      val targetCal = Calendar.getInstance(tz).apply {
+                          timeInMillis = nowMillis
+                          set(Calendar.HOUR_OF_DAY, 0)
+                          set(Calendar.MINUTE, 0)
+                          set(Calendar.SECOND, 0)
+                          set(Calendar.MILLISECOND, 0)
+                          add(Calendar.MINUTE, targetMinuteOfDay)
+                      }
+                      return targetCal.timeInMillis
+                  }
+
                   // Hijri Date calculation (rolls over at Maghrib / Sunset)
                   val hijriCal = Calendar.getInstance(tz).apply {
-                      timeInMillis = cal.timeInMillis
+                      timeInMillis = nowMillis
                       if (currentMin >= sunsetMin) add(Calendar.DAY_OF_YEAR, 1)
                       add(Calendar.DAY_OF_YEAR, hijriOffset)
                   }
@@ -526,33 +565,66 @@ jobs:
 
                   val roundedBgBitmap = getRoundedScenicBitmap(context, bgRes)
 
-                  // Dead-Center Live Status (Hidden at night after Iftar+30m until Fajr, except active Sehri countdown)
-                  val (statusText, statusColorHex) = when {
-                      currentMin in sunriseMin until (sunriseMin + 15) ->
-                          Pair("⛔ Sunrise (No Salah)", "#FB7185")
-                      currentMin in zawwalStartMin until (noonMin + 8) ->
-                          Pair("⛔ Zawwal (No Salah)", "#FB7185")
-                      currentMin in (sunsetMin - 15) until sunsetMin ->
-                          Pair("⛔ Sunset (No Salah)", "#FB7185")
-                      currentMin in sehriEndMin until fajrStartMin ->
-                          Pair("⏳ Fajr in ${fajrStartMin - currentMin}m (Pause)", "#FBBF24")
-                      (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 30) until sehriEndMin ->
-                          Pair("🥣 Sehri: ${sehriEndMin - currentMin}m left", "#38BDF8")
-                      currentMin in sunsetMin until (sunsetMin + 30) ->
-                          Pair("🍽️ Iftar Now (${format12h(sunsetMin)})", "#34D399")
+                  // Determine Status Label, Color, and Live Second-by-Second Countdown Target (if active)
+                  var statusText = ""
+                  var statusColorHex = "#FFFFFF"
+                  var countdownEndWallMillis: Long? = null
+
+                  when {
+                      // 1. Forbidden Sunrise Window (15 mins) -> Live MM:SS countdown
+                      currentMin in sunriseMin until (sunriseMin + 15) -> {
+                          statusText = "⛔ Sunrise (No Salah)"
+                          statusColorHex = "#FB7185"
+                          countdownEndWallMillis = millisAtMinute(sunriseMin + 15)
+                      }
+                      // 2. Forbidden Zawwal Window (16 mins) -> Live MM:SS countdown
+                      currentMin in zawwalStartMin until zawwalEndMin -> {
+                          statusText = "⛔ Zawwal (No Salah)"
+                          statusColorHex = "#FB7185"
+                          countdownEndWallMillis = millisAtMinute(zawwalEndMin)
+                      }
+                      // 3. Forbidden Sunset Window (last 15 mins before sunset) -> Live MM:SS countdown
+                      currentMin in (sunsetMin - 15) until sunsetMin -> {
+                          statusText = "⛔ Sunset (No Salah)"
+                          statusColorHex = "#FB7185"
+                          countdownEndWallMillis = millisAtMinute(sunsetMin)
+                      }
+                      // 4. Sehri-to-Fajr 3-minute safety pause -> Live MM:SS countdown
+                      currentMin in sehriEndMin until fajrStartMin -> {
+                          statusText = "⏳ Fajr Pause"
+                          statusColorHex = "#FBBF24"
+                          countdownEndWallMillis = millisAtMinute(fajrStartMin)
+                      }
+                      // 5. Sehri Last 30 Minutes (Ramadan or Sunnah Fasting Day) -> Live MM:SS countdown
+                      (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 30) until sehriEndMin -> {
+                          statusText = "🥣 Sehri Left"
+                          statusColorHex = "#38BDF8"
+                          countdownEndWallMillis = millisAtMinute(sehriEndMin)
+                      }
+                      // 6. Iftar Window (30 mins from Sunset)
+                      currentMin in sunsetMin until (sunsetMin + 30) -> {
+                          statusText = "🍽️ Iftar Now (${format12h(sunsetMin)})"
+                          statusColorHex = "#34D399"
+                      }
+                      // 7. Daytime Salah Open
                       currentMin in fajrStartMin until sunsetMin -> {
                           if (isSunnahFastDay) {
-                              Pair("✨ Sunnah Fast • Salah Open", "#34D399")
+                              statusText = "✨ Sunnah Fast • Salah Open"
+                              statusColorHex = "#34D399"
                           } else {
                               val icon = when {
                                   currentMin < (sunriseMin + 150) -> "🌅"
                                   currentMin < (sunsetMin - 60) -> "☀️"
                                   else -> "🌇"
                               }
-                              Pair("$icon Salah Open", "#FFFFFF")
+                              statusText = "$icon Salah Open"
+                              statusColorHex = "#FFFFFF"
                           }
                       }
-                      else -> Pair("", "#FFFFFF")
+                      // 8. Nighttime (After Iftar + 30m until Fajr): Clean & empty center
+                      else -> {
+                          statusText = ""
+                      }
                   }
 
                   val statusColor = try { Color.parseColor(statusColorHex) } catch (e: Exception) { Color.WHITE }
@@ -571,11 +643,23 @@ jobs:
                           views.setTextViewText(R.id.tv_today_count, todayCountOnly)
 
                           if (statusText.isEmpty()) {
-                              views.setViewVisibility(R.id.tv_live_status, View.GONE)
+                              views.setViewVisibility(R.id.center_status_box, View.GONE)
+                              views.setChronometer(R.id.chrono_countdown, SystemClock.elapsedRealtime(), null, false)
                           } else {
-                              views.setViewVisibility(R.id.tv_live_status, View.VISIBLE)
+                              views.setViewVisibility(R.id.center_status_box, View.VISIBLE)
                               views.setTextViewText(R.id.tv_live_status, statusText)
                               views.setTextColor(R.id.tv_live_status, statusColor)
+
+                              if (countdownEndWallMillis != null && countdownEndWallMillis!! > nowMillis) {
+                                  val remainingMillis = countdownEndWallMillis!! - nowMillis
+                                  val elapsedTarget = SystemClock.elapsedRealtime() + remainingMillis
+                                  views.setViewVisibility(R.id.chrono_countdown, View.VISIBLE)
+                                  views.setTextColor(R.id.chrono_countdown, statusColor)
+                                  views.setChronometer(R.id.chrono_countdown, elapsedTarget, "%s", true)
+                              } else {
+                                  views.setViewVisibility(R.id.chrono_countdown, View.GONE)
+                                  views.setChronometer(R.id.chrono_countdown, SystemClock.elapsedRealtime(), null, false)
+                              }
                           }
 
                           views.setTextViewText(R.id.tv_hijri_year, hijriYearText)
@@ -597,17 +681,28 @@ jobs:
                       }
                   }
 
-                  val inCountdown = (currentMin in (sehriEndMin - 30)..fajrStartMin) ||
-                          (currentMin in sunriseMin..(sunriseMin + 15)) ||
-                          (currentMin in zawwalStartMin..(noonMin + 8)) ||
-                          (currentMin in (sunsetMin - 15)..(sunsetMin + 30))
+                  // Schedule exact wake-up right when the current window or countdown ends (or next upcoming milestone)
+                  val upcomingMilestones = listOf(
+                      millisAtMinute(sehriEndMin - 30),
+                      millisAtMinute(sehriEndMin),
+                      millisAtMinute(fajrStartMin),
+                      millisAtMinute(sunriseMin),
+                      millisAtMinute(sunriseMin + 15),
+                      millisAtMinute(zawwalStartMin),
+                      millisAtMinute(zawwalEndMin),
+                      millisAtMinute(sunsetMin - 15),
+                      millisAtMinute(sunsetMin),
+                      millisAtMinute(sunsetMin + 30)
+                  ).filter { it > nowMillis + 500L }
 
-                  val nextCal = Calendar.getInstance(tz).apply {
-                      set(Calendar.SECOND, 2)
-                      set(Calendar.MILLISECOND, 0)
-                      add(Calendar.MINUTE, if (inCountdown) 1 else 15)
-                  }
-                  scheduleNextAlarm(context, nextCal.timeInMillis)
+                  val nextStandardWake = nowMillis + 15 * 60 * 1000L
+                  val nextTrigger = listOfNotNull(
+                      countdownEndWallMillis?.takeIf { it > nowMillis + 500L },
+                      upcomingMilestones.minOrNull(),
+                      nextStandardWake
+                  ).minOrNull() ?: nextStandardWake
+
+                  scheduleNextAlarm(context, nextTrigger)
               }
 
               private fun format12h(totalMin: Int): String {
