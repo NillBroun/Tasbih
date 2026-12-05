@@ -1,7 +1,7 @@
 name: tasbih
-description: Minimalist, offline Islamic Tasbih counter with solar timings, dynamic panoramic widget, and multi-timezone audio alerts.
+description: Minimalist, offline Islamic Tasbih counter with solar timings, dynamic 4x1 panoramic widget, and multi-timezone audio alerts.
 publish_to: 'none'
-version: 2.1.0+2
+version: 2.2.0+3
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -16,7 +16,6 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
   url_launcher: ^6.3.1
-  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
