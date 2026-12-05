@@ -24,6 +24,21 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Sanitize Resource Filenames (Remove Hidden Characters)
+        run: |
+          python3 -c '
+          import os, re
+          for folder in ["android/app/src/main/res/drawable", "android/app/src/main/res/raw"]:
+              if os.path.isdir(folder):
+                  for fname in os.listdir(folder):
+                      if fname.startswith("."):
+                          continue
+                      clean = re.sub(r"[^a-z0-9_.]", "", fname.lower())
+                      if clean != fname:
+                          os.rename(os.path.join(folder, fname), os.path.join(folder, clean))
+                          print(f"Sanitized: {repr(fname)} -> {clean}")
+          '
+
       - name: Prepare Padded App Icon (Smaller, Balanced Launcher Icon)
         run: |
           python3 -c '
