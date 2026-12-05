@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -297,7 +296,7 @@ const List<RegionInfo> kGlobalRegions = [
 ];
 
 // ============================================================================
-// 2. OFFLINE SOLAR & TIMING ENGINE
+// 2. OFFLINE SOLAR, HIJRI & SUNNAH FASTING ENGINE
 // ============================================================================
 
 class DailySolarTimes {
@@ -428,10 +427,30 @@ class SolarEngine {
     return '${h12.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')} $period';
   }
 
+  /// Checks if a Hijri date is one of the Sunnah Fasting days:
+  /// Ayyam al-Beed (13, 14, 15), Ashura (9, 10 Muharram), Arafah (9 Dhul Hijjah), Shawwal (2-7)
+  static String? getSunnahFastReason(HijriCalendar hijri) {
+    if (hijri.hMonth == 9) return null; // Ramadan is obligatory
+    if (hijri.hMonth == 1 && (hijri.hDay == 9 || hijri.hDay == 10)) {
+      return 'Ashura Fast (${hijri.hDay} Muharram)';
+    }
+    if (hijri.hMonth == 12 && hijri.hDay == 9) {
+      return 'Day of Arafah Fast (9 Dhul Hijjah)';
+    }
+    if (hijri.hMonth == 10 && (hijri.hDay >= 2 && hijri.hDay <= 7)) {
+      return 'Shawwal Sunnah Fast (${hijri.hDay} Shawwal)';
+    }
+    if (hijri.hDay >= 13 && hijri.hDay <= 15) {
+      return 'Ayyam al-Beed Fast (${hijri.hDay} ${hijri.longMonthName})';
+    }
+    return null;
+  }
+
   static LiveTimingStatus getLiveStatus({
     required RegionInfo region,
     required int manualOffsetMinutes,
     required int hijriDayAdjustment,
+    required bool sunnahFastingEnabled,
   }) {
     final now = nowInRegion(region);
     final int currentMin = now.hour * 60 + now.minute;
@@ -446,6 +465,9 @@ class SolarEngine {
     final String hijriStr =
         '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear}';
     final String gregStr = DateFormat('EEE, d MMM').format(now);
+    final bool isRamadan = (hijri.hMonth == 9);
+    final bool isSunnahFast =
+        sunnahFastingEnabled && getSunnahFastReason(hijri) != null;
 
     String phase = 'night';
     if (currentMin >= times.fajrStartMin &&
@@ -455,7 +477,7 @@ class SolarEngine {
         currentMin < times.sunsetMin - 60) {
       phase = 'midday';
     } else if (currentMin >= times.sunsetMin - 60 &&
-        currentMin < times.sunsetMin + 45) {
+        currentMin < times.sunsetMin + 30) {
       phase = 'sunset';
     } else {
       phase = 'night';
@@ -511,7 +533,8 @@ class SolarEngine {
       );
     }
 
-    if (currentMin >= times.sehriEndMin - 30 &&
+    if ((isRamadan || isSunnahFast) &&
+        currentMin >= times.sehriEndMin - 30 &&
         currentMin < times.sehriEndMin) {
       final int rem = times.sehriEndMin - currentMin;
       return LiveTimingStatus(
@@ -537,20 +560,43 @@ class SolarEngine {
       );
     }
 
-    final String openIcon = phase == 'sunrise'
-        ? '🌅'
-        : phase == 'midday'
-            ? '☀️'
-            : phase == 'sunset'
-                ? '🌇'
-                : '🌙';
+    // Daytime (Fajr Start to Sunset): Show Salah Open / Sunnah Fast
+    if (currentMin >= times.fajrStartMin && currentMin < times.sunsetMin) {
+      if (isSunnahFast) {
+        return LiveTimingStatus(
+          icon: '✨',
+          label: 'Sunnah Fast • Salah Open',
+          colorHex: '#34D399',
+          isForbidden: false,
+          dayPhase: phase,
+          hijriFormatted: hijriStr,
+          gregFormatted: gregStr,
+        );
+      }
+      final String openIcon = phase == 'sunrise'
+          ? '🌅'
+          : phase == 'midday'
+              ? '☀️'
+              : '🌇';
 
+      return LiveTimingStatus(
+        icon: openIcon,
+        label: 'Salah Open',
+        colorHex: '#F8FAFC',
+        isForbidden: false,
+        dayPhase: phase,
+        hijriFormatted: hijriStr,
+        gregFormatted: gregStr,
+      );
+    }
+
+    // Nighttime (After Iftar + 30m until Fajr): Return empty label so center stays clean
     return LiveTimingStatus(
-      icon: openIcon,
-      label: 'Salah Open',
+      icon: '',
+      label: '',
       colorHex: '#F8FAFC',
       isForbidden: false,
-      dayPhase: phase,
+      dayPhase: 'night',
       hijriFormatted: hijriStr,
       gregFormatted: gregStr,
     );
@@ -558,16 +604,18 @@ class SolarEngine {
 }
 
 // ============================================================================
-// 3. 7-ALERT CUSTOM MP3 AUDIO & NOTIFICATION SERVICE (USING res/raw/*.mp3)
+// 3. NATIVE AUDIO CHANNEL & NOTIFICATION SERVICE (7 ALERTS + SUNNAH FASTING)
 // ============================================================================
 
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
+  static const MethodChannel _audioChannel =
+      MethodChannel('com.ahm.tasbih/audio');
+
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  final AudioPlayer _previewPlayer = AudioPlayer();
   bool _initialized = false;
 
   Future<void> init() async {
@@ -586,45 +634,28 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// Play any of the 6 res/raw MP3 files directly inside the app (for preview or target reached)
+  /// Direct Native MediaPlayer call (plays target_chime.mp3 reliably on every Android version)
   Future<void> playRawTone(String rawNameWithoutExt) async {
     try {
-      await _previewPlayer.stop();
-      await _previewPlayer.play(
-        UrlSource(
-            'android.resource://com.ahm.tasbih/raw/$rawNameWithoutExt'),
-      );
-    } catch (_) {}
-  }
-
-  Future<void> stopPreview() async {
-    try {
-      await _previewPlayer.stop();
+      await _audioChannel.invokeMethod('playRaw', {'name': rawNameWithoutExt});
     } catch (_) {}
   }
 
   Future<void> rescheduleAll({
     required RegionInfo region,
     required int manualOffsetMinutes,
+    required int hijriDayAdjustment,
     required bool alertSehriStart,
     required bool alertSehriWarning,
     required bool alertSehriStop,
     required bool alertFajrAzan,
     required bool alertIftarTakbir,
     required bool alertForbiddenTimes,
+    required bool alertSunnahFasting,
   }) async {
     try {
       await init();
       await _plugin.cancelAll();
-
-      if (!alertSehriStart &&
-          !alertSehriWarning &&
-          !alertSehriStop &&
-          !alertFajrAzan &&
-          !alertIftarTakbir &&
-          !alertForbiddenTimes) {
-        return;
-      }
 
       tz.Location location;
       try {
@@ -636,10 +667,19 @@ class NotificationService {
       final now = tz.TZDateTime.now(location);
       int idCounter = 100;
 
-      for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+      for (int dayOffset = 0; dayOffset <= 2; dayOffset++) {
         final targetDate = now.add(Duration(days: dayOffset));
         final solar =
             SolarEngine.calculate(targetDate, region, manualOffsetMinutes);
+
+        // Determine Hijri date for this daytime (fasting day)
+        final hijriDayDate = DateTime(
+                targetDate.year, targetDate.month, targetDate.day)
+            .add(Duration(days: hijriDayAdjustment));
+        final hijri = HijriCalendar.fromDate(hijriDayDate);
+        final sunnahReason = SolarEngine.getSunnahFastReason(hijri);
+        final bool isSunnahDay =
+            alertSunnahFasting && sunnahReason != null;
 
         Future<void> scheduleWithCustomTone({
           required int minuteOfDay,
@@ -664,7 +704,7 @@ class NotificationService {
             final androidDetails = AndroidNotificationDetails(
               channelId,
               channelName,
-              channelDescription: 'Custom Islamic audio alert ($rawSoundName)',
+              channelDescription: 'Islamic audio alert',
               importance: Importance.max,
               priority: Priority.high,
               sound: RawResourceAndroidNotificationSound(rawSoundName),
@@ -684,21 +724,60 @@ class NotificationService {
           }
         }
 
-        // 1. Sehri Start Reminder (60 mins before Sehri ends) -> sehri_start.mp3
-        if (alertSehriStart) {
+        // Stage 1 of Sunnah Fasting: Night Preparation Reminder after Maghrib of the evening before
+        if (isSunnahDay && dayOffset > 0) {
+          final prevDate = now.add(Duration(days: dayOffset - 1));
+          final prevSolar =
+              SolarEngine.calculate(prevDate, region, manualOffsetMinutes);
+          final prepMin = prevSolar.sunsetMin + 25; // ~25 mins after Maghrib
+          final prepScheduled = tz.TZDateTime(
+            location,
+            prevDate.year,
+            prevDate.month,
+            prevDate.day,
+            (prepMin ~/ 60).clamp(0, 23),
+            (prepMin % 60).clamp(0, 59),
+          );
+          if (prepScheduled.isAfter(now)) {
+            const prepDetails = AndroidNotificationDetails(
+              'tasbih_ch_sunnah_prep_v1',
+              'Sunnah Fasting Preparation',
+              channelDescription: 'Evening reminder before Sunnah fasting days',
+              importance: Importance.high,
+              priority: Priority.high,
+              sound: RawResourceAndroidNotificationSound('sehri_start'),
+              playSound: true,
+            );
+            await _plugin.zonedSchedule(
+              idCounter++,
+              '🌙 Sunnah Fast Tomorrow: $sunnahReason',
+              'Prepare for Sehri tonight. Sehri ends at ${SolarEngine.formatMinutes12h(solar.sehriEndMin)}.',
+              prepScheduled,
+              const NotificationDetails(android: prepDetails),
+              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+              uiLocalNotificationDateInterpretation:
+                  UILocalNotificationDateInterpretation.absoluteTime,
+            );
+          }
+        }
+
+        // 1. Sehri Start Reminder (60 mins before Sehri ends) -> Active if toggle ON OR on Sunnah Fast morning
+        if (alertSehriStart || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin - 60,
             channelId: 'tasbih_ch_sehri_start_v2',
             channelName: 'Sehri Start Alert',
             rawSoundName: 'sehri_start',
-            title: '🥣 Sehri Time Started',
+            title: isSunnahDay
+                ? '🥣 Sehri for $sunnahReason'
+                : '🥣 Sehri Time Started',
             body:
                 'Sehri ends at ${SolarEngine.formatMinutes12h(solar.sehriEndMin)} (${region.name})',
           );
         }
 
-        // 2. Sehri Ending Warning (20 mins before Sehri ends) -> sehri_warning.mp3
-        if (alertSehriWarning) {
+        // 2. Sehri Ending Warning (20 mins before Sehri ends)
+        if (alertSehriWarning || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin - 20,
             channelId: 'tasbih_ch_sehri_warn_v2',
@@ -710,8 +789,8 @@ class NotificationService {
           );
         }
 
-        // 3. Sehri Stop / End Alert (Exact Sehri end, 3 mins before Fajr) -> urgent_alert.mp3
-        if (alertSehriStop) {
+        // 3. Sehri Stop / End Alert (Exact Sehri end, 3 mins before Fajr)
+        if (alertSehriStop || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sehriEndMin,
             channelId: 'tasbih_ch_sehri_stop_v2',
@@ -723,33 +802,35 @@ class NotificationService {
           );
         }
 
-        // 4. Fajr Start / Azan Alert (3 mins after Sehri ends) -> fajr_azan.mp3
+        // 4. Fajr Start / Azan Alert (3 mins after Sehri ends)
         if (alertFajrAzan) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.fajrStartMin,
             channelId: 'tasbih_ch_fajr_azan_v2',
             channelName: 'Fajr Azan Alert',
             rawSoundName: 'fajr_azan',
-            title: '🕌 Fajr Time Started (Assalatu Khayrun Minan Nawm)',
+            title: '🕌 Fajr Time Started',
             body:
                 'Fajr begins at ${SolarEngine.formatMinutes12h(solar.fajrStartMin)} (${region.name})',
           );
         }
 
-        // 5. Iftar / Sunset Takbir Alert -> iftar_takbir.mp3
-        if (alertIftarTakbir) {
+        // 5. Iftar / Sunset Takbir Alert -> Active if toggle ON OR on Sunnah Fast evening
+        if (alertIftarTakbir || isSunnahDay) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sunsetMin,
             channelId: 'tasbih_ch_iftar_takbir_v2',
             channelName: 'Iftar Takbir Alert',
             rawSoundName: 'iftar_takbir',
-            title: '🍽️ Iftar & Maghrib Time Now (Allahu Akbar)',
+            title: isSunnahDay
+                ? '🍽️ Iftar Time ($sunnahReason)'
+                : '🍽️ Iftar & Maghrib Time Now',
             body:
                 'Sunset reached at ${SolarEngine.formatMinutes12h(solar.sunsetMin)} (${region.name})',
           );
         }
 
-        // 6. Forbidden Salah Times (Sunrise, Zawwal, Sunset) -> urgent_alert.mp3
+        // 6. Forbidden Salah Times (Sunrise, Zawwal, Sunset)
         if (alertForbiddenTimes) {
           await scheduleWithCustomTone(
             minuteOfDay: solar.sunriseMin,
@@ -782,33 +863,22 @@ class NotificationService {
 }
 
 // ============================================================================
-// 4. HOME WIDGET SYNC HELPER (PASSES REGION COORDS FOR AUTONOMOUS UPDATES)
+// 4. HOME WIDGET SYNC HELPER
 // ============================================================================
 
 class WidgetSyncService {
   static Future<void> sync({
     required int totalTodayAllDhikrs,
-    required LiveTimingStatus status,
     required RegionInfo region,
     required int manualOffset,
     required int hijriOffset,
+    required bool sunnahFastingEnabled,
   }) async {
     try {
       final dateKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      await HomeWidget.saveWidgetData<String>('today_date_key', dateKey);
       await HomeWidget.saveWidgetData<String>(
-          'today_date_key', dateKey);
-      await HomeWidget.saveWidgetData<String>(
-          'today_text', '📿 Today: $totalTodayAllDhikrs');
-      await HomeWidget.saveWidgetData<String>(
-          'status_text', '${status.icon} ${status.label}');
-      await HomeWidget.saveWidgetData<String>('status_color', status.colorHex);
-      await HomeWidget.saveWidgetData<String>(
-          'hijri_text', status.hijriFormatted);
-      await HomeWidget.saveWidgetData<String>(
-          'greg_text', status.gregFormatted);
-      await HomeWidget.saveWidgetData<String>('day_phase', status.dayPhase);
-
-      // Save coordinates & offsets so native TasbihWidgetProvider calculates autonomously even when app is closed
+          'today_count_only', '📿 $totalTodayAllDhikrs');
       await HomeWidget.saveWidgetData<String>('region_tz', region.timezone);
       await HomeWidget.saveWidgetData<String>(
           'region_lat', region.lat.toString());
@@ -816,6 +886,8 @@ class WidgetSyncService {
           'region_lng', region.lng.toString());
       await HomeWidget.saveWidgetData<int>('manual_offset', manualOffset);
       await HomeWidget.saveWidgetData<int>('hijri_offset', hijriOffset);
+      await HomeWidget.saveWidgetData<bool>(
+          'sunnah_fasting_enabled', sunnahFastingEnabled);
 
       await HomeWidget.updateWidget(
         name: 'TasbihWidgetProvider',
@@ -842,16 +914,13 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   List<DhikrItem> _dhikrList = [];
   int _selectedDhikrIndex = 0;
 
-  // Per-dhikr tracking maps
   Map<String, int> _dhikrSessionCounts = {};
   Map<String, int> _dhikrTodayCounts = {};
   Map<String, int> _dhikrLifetimeCounts = {};
   String _lastActiveDate = '';
 
-  // Combined daily history for 7-day weekly progress chart
   Map<String, int> _weeklyHistory = {};
 
-  // Language & Duas state (Default: English 'en')
   String _selectedLangCode = 'en';
   List<DuaItem> _loadedDuas = [];
   bool _duasLoading = false;
@@ -862,7 +931,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   int _manualTimeOffset = 0;
   int _hijriDayOffset = 0;
 
-  // 7 Custom Audio Alert Toggles
+  // Audio Alerts & Sunnah Fasting Toggles
   bool _alertSehriStart = true;
   bool _alertSehriWarning = true;
   bool _alertSehriStop = true;
@@ -870,6 +939,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   bool _alertIftarTakbir = true;
   bool _alertForbiddenTimes = true;
   bool _alertTargetChime = true;
+  bool _alertSunnahFasting = true;
 
   Timer? _clockTimer;
   late LiveTimingStatus _liveStatus;
@@ -929,6 +999,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       region: kGlobalRegions[_regionIndex],
       manualOffsetMinutes: _manualTimeOffset,
       hijriDayAdjustment: _hijriDayOffset,
+      sunnahFastingEnabled: _alertSunnahFasting,
     );
     _loadData();
 
@@ -1074,6 +1145,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     _alertIftarTakbir = prefs.getBool('alert_iftar_takbir') ?? true;
     _alertForbiddenTimes = prefs.getBool('alert_forbidden_times') ?? true;
     _alertTargetChime = prefs.getBool('alert_target_chime') ?? true;
+    _alertSunnahFasting = prefs.getBool('alert_sunnah_fasting') ?? true;
 
     await _loadDuasForLanguage(_selectedLangCode);
 
@@ -1111,6 +1183,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await prefs.setBool('alert_iftar_takbir', _alertIftarTakbir);
     await prefs.setBool('alert_forbidden_times', _alertForbiddenTimes);
     await prefs.setBool('alert_target_chime', _alertTargetChime);
+    await prefs.setBool('alert_sunnah_fasting', _alertSunnahFasting);
   }
 
   void _refreshLiveStatusAndWidget() {
@@ -1123,6 +1196,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       region: region,
       manualOffsetMinutes: _manualTimeOffset,
       hijriDayAdjustment: _hijriDayOffset,
+      sunnahFastingEnabled: _alertSunnahFasting,
     );
     if (mounted) {
       setState(() {
@@ -1131,10 +1205,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     }
     WidgetSyncService.sync(
       totalTodayAllDhikrs: combinedToday,
-      status: status,
       region: region,
       manualOffset: _manualTimeOffset,
       hijriOffset: _hijriDayOffset,
+      sunnahFastingEnabled: _alertSunnahFasting,
     );
   }
 
@@ -1142,12 +1216,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     NotificationService.instance.rescheduleAll(
       region: kGlobalRegions[_regionIndex],
       manualOffsetMinutes: _manualTimeOffset,
+      hijriDayAdjustment: _hijriDayOffset,
       alertSehriStart: _alertSehriStart,
       alertSehriWarning: _alertSehriWarning,
       alertSehriStop: _alertSehriStop,
       alertFajrAzan: _alertFajrAzan,
       alertIftarTakbir: _alertIftarTakbir,
       alertForbiddenTimes: _alertForbiddenTimes,
+      alertSunnahFasting: _alertSunnahFasting,
     );
   }
 
@@ -1180,10 +1256,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     final region = kGlobalRegions[_regionIndex];
     WidgetSyncService.sync(
       totalTodayAllDhikrs: _totalTodayAcrossAllDhikrs,
-      status: _liveStatus,
       region: region,
       manualOffset: _manualTimeOffset,
       hijriOffset: _hijriDayOffset,
+      sunnahFastingEnabled: _alertSunnahFasting,
     );
   }
 
@@ -1310,7 +1386,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
+                              horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
                             color: _cardColor,
                             borderRadius: BorderRadius.circular(20),
@@ -1324,26 +1400,32 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                '${_liveStatus.icon} ${_liveStatus.label}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: _liveStatus.isForbidden
-                                      ? const Color(0xFFFB7185)
-                                      : _accentEmerald,
+                              if (_liveStatus.label.isNotEmpty) ...[
+                                Text(
+                                  '${_liveStatus.icon} ${_liveStatus.label}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: _liveStatus.isForbidden
+                                        ? const Color(0xFFFB7185)
+                                        : _accentEmerald,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 2),
+                              ],
                               Text(
                                 _liveStatus.hijriFormatted,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: _secondaryText,
+                                  fontSize:
+                                      _liveStatus.label.isEmpty ? 12 : 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: _liveStatus.label.isEmpty
+                                      ? _primaryText
+                                      : _secondaryText,
                                 ),
                               ),
                             ],
@@ -1636,6 +1718,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           _alertIftarTakbir,
           _alertForbiddenTimes,
           _alertTargetChime,
+          _alertSunnahFasting,
         ].where((b) => b).length;
 
         void updateSetting(VoidCallback fn) {
@@ -1723,7 +1806,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
               const SizedBox(height: 18),
 
-              // 2. DEDICATED AUDIO ALERTS & NOTIFICATIONS VIEW (7 CUSTOM MP3 ALERTS)
+              // 2. AUDIO ALERTS & SUNNAH FASTING NOTIFICATIONS
               _sectionHeader('Audio Alerts & Notifications'),
               _settingsCard(
                 child: ListTile(
@@ -1737,7 +1820,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800)),
                   subtitle: Text(
-                      '$activeAlertCount of 7 custom MP3 alerts active',
+                      '$activeAlertCount of 8 Islamic alerts active',
                       style: TextStyle(
                           color: _accentEmerald,
                           fontSize: 13,
@@ -1751,7 +1834,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         builder: (_) => _buildAudioAlertsPage(),
                       ),
                     );
-                    await NotificationService.instance.stopPreview();
                     setModalState(() {});
                   },
                 ),
@@ -1856,7 +1938,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Iftar / Sunset: ${SolarEngine.formatMinutes12h(todaySolar.sunsetMin)}',
+                              'Sunrise: ${SolarEngine.formatMinutes12h(todaySolar.sunriseMin)}  •  Sunset: ${SolarEngine.formatMinutes12h(todaySolar.sunsetMin)}',
                               style: TextStyle(
                                   color: _accentEmerald,
                                   fontSize: 13,
@@ -1924,8 +2006,11 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             children: [
                               IconButton(
                                 onPressed: _hijriDayOffset > -2
-                                    ? () => updateSetting(
-                                        () => _hijriDayOffset--)
+                                    ? () {
+                                        updateSetting(
+                                            () => _hijriDayOffset--);
+                                        _rescheduleNotifications();
+                                      }
                                     : null,
                                 icon: const Icon(
                                     Icons.remove_circle_outline_rounded),
@@ -1938,8 +2023,11 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               ),
                               IconButton(
                                 onPressed: _hijriDayOffset < 2
-                                    ? () => updateSetting(
-                                        () => _hijriDayOffset++)
+                                    ? () {
+                                        updateSetting(
+                                            () => _hijriDayOffset++);
+                                        _rescheduleNotifications();
+                                      }
                                     : null,
                                 icon:
                                     const Icon(Icons.add_circle_outline_rounded),
@@ -2113,41 +2201,39 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // DEDICATED AUDIO ALERTS & NOTIFICATIONS SCREEN (7 CUSTOM MP3 ALERTS)
+  // CLEAN AUDIO ALERTS & SUNNAH FASTING NOTIFICATIONS SCREEN
+  // (No #1-#7 badges, no .mp3 names, no Preview Tone buttons)
   // ==========================================================================
 
   Widget _buildAudioAlertsPage() {
-    String playingRawName = '';
-
     return StatefulBuilder(
       builder: (ctx, setAlertState) {
         final region = kGlobalRegions[_regionIndex];
         final solar = SolarEngine.calculate(
             SolarEngine.nowInRegion(region), region, _manualTimeOffset);
 
-        void toggleAlert(VoidCallback fn) {
+        void toggleAlert(VoidCallback fn, {bool reschedule = true}) {
           setState(fn);
           setAlertState(() {});
           _saveAll();
-          _rescheduleNotifications();
+          _refreshLiveStatusAndWidget();
+          if (reschedule) {
+            _rescheduleNotifications();
+          }
         }
 
-        Widget buildAlertCard({
-          required int number,
+        Widget buildCleanAlertCard({
           required String title,
-          required String timingInfo,
-          required String toneLabel,
-          required String rawFileName,
+          required String description,
           required bool isEnabled,
           required ValueChanged<bool> onChanged,
           Color? accentOverride,
         }) {
-          final isPlaying = playingRawName == rawFileName;
           final badgeColor = accentOverride ?? _accentEmerald;
 
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               color: _cardColor,
               borderRadius: BorderRadius.circular(18),
@@ -2158,30 +2244,13 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     : _secondaryText.withOpacity(0.22),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: badgeColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '#$number',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: badgeColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         title,
                         style: TextStyle(
                           fontSize: 15.5,
@@ -2189,87 +2258,24 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           color: _primaryText,
                         ),
                       ),
-                    ),
-                    Switch(
-                      activeColor: badgeColor,
-                      value: isEnabled,
-                      onChanged: onChanged,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  timingInfo,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _secondaryText,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.graphic_eq_rounded,
-                            size: 16, color: badgeColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          toneLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: badgeColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () async {
-                        if (isPlaying) {
-                          await NotificationService.instance.stopPreview();
-                          setAlertState(() => playingRawName = '');
-                        } else {
-                          setAlertState(() => playingRawName = rawFileName);
-                          await NotificationService.instance
-                              .playRawTone(rawFileName);
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _bgColor,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              width: 1.5, color: badgeColor.withOpacity(0.6)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isPlaying
-                                  ? Icons.stop_rounded
-                                  : Icons.play_arrow_rounded,
-                              size: 18,
-                              color: badgeColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isPlaying ? 'Stop' : 'Preview Tone',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: _primaryText,
-                              ),
-                            ),
-                          ],
+                      const SizedBox(height: 5),
+                      Text(
+                        description,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                          color: _secondaryText,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Switch(
+                  activeColor: badgeColor,
+                  value: isEnabled,
+                  onChanged: onChanged,
                 ),
               ],
             ),
@@ -2325,88 +2331,76 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 ),
               ),
 
-              buildAlertCard(
-                number: 1,
+              buildCleanAlertCard(
+                title: 'Sunnah Fasting Reminders',
+                description:
+                    'Auto-alerts for Ayyam al-Beed (13th, 14th, 15th Hijri), Ashura (9th & 10th Muharram), Arafah (9th Dhul Hijjah) & 6 days of Shawwal — includes evening preparation notice & automatic Sehri alarm.',
+                isEnabled: _alertSunnahFasting,
+                onChanged: (v) =>
+                    toggleAlert(() => _alertSunnahFasting = v),
+              ),
+
+              buildCleanAlertCard(
                 title: 'Sehri Start Reminder',
-                timingInfo:
-                    '60 mins before Sehri stops (${SolarEngine.formatMinutes12h(solar.sehriEndMin - 60)})',
-                toneLabel: 'sehri_start.mp3',
-                rawFileName: 'sehri_start',
+                description:
+                    '60 mins before Sehri stops (${SolarEngine.formatMinutes12h(solar.sehriEndMin - 60)}) to wake up for Suhoor.',
                 isEnabled: _alertSehriStart,
                 onChanged: (v) => toggleAlert(() => _alertSehriStart = v),
               ),
 
-              buildAlertCard(
-                number: 2,
+              buildCleanAlertCard(
                 title: 'Sehri Ending Warning',
-                timingInfo:
-                    '20 mins before Sehri stops (${SolarEngine.formatMinutes12h(solar.sehriEndMin - 20)})',
-                toneLabel: 'sehri_warning.mp3',
-                rawFileName: 'sehri_warning',
+                description:
+                    '20 mins before Sehri stops (${SolarEngine.formatMinutes12h(solar.sehriEndMin - 20)}) to finish eating on time.',
                 isEnabled: _alertSehriWarning,
                 onChanged: (v) => toggleAlert(() => _alertSehriWarning = v),
               ),
 
-              buildAlertCard(
-                number: 3,
-                title: 'Sehri Stop Alert (3m Pause Before Fajr)',
-                timingInfo:
-                    'Exact Sehri cutoff (${SolarEngine.formatMinutes12h(solar.sehriEndMin)}) — Stop eating immediately',
-                toneLabel: 'urgent_alert.mp3',
-                rawFileName: 'urgent_alert',
+              buildCleanAlertCard(
+                title: 'Sehri Stop Alert (3m Pause)',
+                description:
+                    'Exact Sehri cutoff (${SolarEngine.formatMinutes12h(solar.sehriEndMin)}) — 3-minute safety pause before Fajr.',
                 isEnabled: _alertSehriStop,
                 accentOverride: const Color(0xFFFB7185),
                 onChanged: (v) => toggleAlert(() => _alertSehriStop = v),
               ),
 
-              buildAlertCard(
-                number: 4,
+              buildCleanAlertCard(
                 title: 'Fajr Start / Azan Alert',
-                timingInfo:
-                    '3 mins after Sehri stops (${SolarEngine.formatMinutes12h(solar.fajrStartMin)}) — Assalatu Khayrun Minan Nawm',
-                toneLabel: 'fajr_azan.mp3',
-                rawFileName: 'fajr_azan',
+                description:
+                    '3 mins after Sehri stops (${SolarEngine.formatMinutes12h(solar.fajrStartMin)}) when Fajr prayer window opens.',
                 isEnabled: _alertFajrAzan,
                 onChanged: (v) => toggleAlert(() => _alertFajrAzan = v),
               ),
 
-              buildAlertCard(
-                number: 5,
+              buildCleanAlertCard(
                 title: 'Iftar / Sunset Takbir Alert',
-                timingInfo:
-                    'Exact Sunset / Iftar start (${SolarEngine.formatMinutes12h(solar.sunsetMin)}) — Allahu Akbar',
-                toneLabel: 'iftar_takbir.mp3',
-                rawFileName: 'iftar_takbir',
+                description:
+                    'Exact Sunset & Maghrib start (${SolarEngine.formatMinutes12h(solar.sunsetMin)}) for breaking fast.',
                 isEnabled: _alertIftarTakbir,
                 onChanged: (v) => toggleAlert(() => _alertIftarTakbir = v),
               ),
 
-              buildAlertCard(
-                number: 6,
+              buildCleanAlertCard(
                 title: 'Forbidden Salah Times (3 Windows)',
-                timingInfo:
-                    'Sunrise (${SolarEngine.formatMinutes12h(solar.sunriseMin)}), Zawwal (${SolarEngine.formatMinutes12h(solar.zawwalStartMin)}) & Sunset (${SolarEngine.formatMinutes12h(solar.sunsetMin - 15)})',
-                toneLabel: 'urgent_alert.mp3',
-                rawFileName: 'urgent_alert',
+                description:
+                    'Alerts at Sunrise (${SolarEngine.formatMinutes12h(solar.sunriseMin)}), Zawwal (${SolarEngine.formatMinutes12h(solar.zawwalStartMin)}) & Sunset (${SolarEngine.formatMinutes12h(solar.sunsetMin - 15)}).',
                 isEnabled: _alertForbiddenTimes,
                 accentOverride: const Color(0xFFFB7185),
-                onChanged: (v) => toggleAlert(() => _alertForbiddenTimes = v),
+                onChanged: (v) =>
+                    toggleAlert(() => _alertForbiddenTimes = v),
               ),
 
-              buildAlertCard(
-                number: 7,
+              buildCleanAlertCard(
                 title: 'Tasbih Target Reached Chime',
-                timingInfo:
-                    'Plays gentle chime whenever a Dhikr target (33 / 100) completes',
-                toneLabel: 'target_chime.mp3',
-                rawFileName: 'target_chime',
+                description:
+                    'Plays a gentle chime whenever a Dhikr target (33 / 100) completes.',
                 isEnabled: _alertTargetChime,
                 accentOverride: const Color(0xFFFBBF24),
-                onChanged: (v) {
-                  setState(() => _alertTargetChime = v);
-                  setAlertState(() {});
-                  _saveAll();
-                },
+                onChanged: (v) => toggleAlert(
+                  () => _alertTargetChime = v,
+                  reschedule: false,
+                ),
               ),
 
               const SizedBox(height: 24),
