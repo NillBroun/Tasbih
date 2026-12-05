@@ -57,171 +57,252 @@ jobs:
               canvas.save(dst)
           ' || cp assets/icon/app_icon.png assets/icon/app_icon_padded.png
 
-      - name: Generate Android Platform Files & Auto-Updating Panoramic Widget
+      - name: Generate Android Platform Files, Native Audio Channel & 4x1 Rounded Scenic Widget
         run: |
           flutter create . --platforms=android --org com.ahm --project-name tasbih
 
           mkdir -p android/app/src/main/kotlin/com/ahm/tasbih
+
+          # MainActivity.kt with Native MediaPlayer MethodChannel for instant res/raw playback
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/MainActivity.kt
           package com.ahm.tasbih
 
+          import android.media.MediaPlayer
           import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
 
-          class MainActivity : FlutterActivity()
+          class MainActivity : FlutterActivity() {
+              private val CHANNEL = "com.ahm.tasbih/audio"
+              private var mediaPlayer: MediaPlayer? = null
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+                      when (call.method) {
+                          "playRaw" -> {
+                              val rawName = call.argument<String>("name") ?: ""
+                              playRawSound(rawName)
+                              result.success(true)
+                          }
+                          "stopRaw" -> {
+                              stopRawSound()
+                              result.success(true)
+                          }
+                          else -> result.notImplemented()
+                      }
+                  }
+              }
+
+              private fun playRawSound(rawName: String) {
+                  try {
+                      stopRawSound()
+                      val resId = resources.getIdentifier(rawName, "raw", packageName)
+                      if (resId != 0) {
+                          mediaPlayer = MediaPlayer.create(this, resId)?.apply {
+                              setOnCompletionListener { mp ->
+                                  mp.release()
+                                  if (mediaPlayer == mp) mediaPlayer = null
+                              }
+                              start()
+                          }
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+              }
+
+              private fun stopRawSound() {
+                  try {
+                      mediaPlayer?.let {
+                          if (it.isPlaying) it.stop()
+                          it.release()
+                      }
+                  } catch (_: Exception) {
+                  } finally {
+                      mediaPlayer = null
+                  }
+              }
+
+              override fun onDestroy() {
+                  stopRawSound()
+                  super.onDestroy()
+              }
+          }
           EOF
 
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
 
-          # Dark scrim & rounded frame overlay so text is crystal clear over any scenic photo
+          # Dark scrim & rounded border overlay matching the rounded Bitmap radius
           cat << 'EOF' > android/app/src/main/res/drawable/widget_scrim_overlay.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
               <gradient
                   android:angle="0"
-                  android:startColor="#990A0E14"
-                  android:centerColor="#660A0E14"
-                  android:endColor="#990A0E14"
+                  android:startColor="#8C0A0E14"
+                  android:centerColor="#590A0E14"
+                  android:endColor="#8C0A0E14"
                   android:type="linear" />
-              <corners android:radius="22dp" />
-              <stroke android:width="1.5dp" android:color="#4DFFFFFF" />
+              <corners android:radius="20dp" />
+              <stroke android:width="1.2dp" android:color="#4DFFFFFF" />
           </shape>
           EOF
 
-          cat << 'EOF' > android/app/src/main/res/drawable/widget_clip_bg.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <solid android:color="#0F131A" />
-              <corners android:radius="22dp" />
-          </shape>
-          EOF
-
-          # Google-Style Taller (68dp) Rounded Scenic Card Widget Layout
+          # True 4x1 Rounded Scenic Capsule Layout (No square edges + Dead-Center Status + Top Sunrise/Sunset)
           cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget_layout.xml
           <?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:paddingStart="4dp"
-              android:paddingEnd="4dp"
-              android:paddingTop="2dp"
-              android:paddingBottom="2dp">
+              android:paddingStart="2dp"
+              android:paddingEnd="2dp">
 
               <FrameLayout
                   android:id="@+id/widget_container"
                   android:layout_width="match_parent"
-                  android:layout_height="68dp"
-                  android:layout_gravity="center_vertical"
-                  android:background="@drawable/widget_clip_bg"
-                  android:clipToOutline="true">
+                  android:layout_height="60dp"
+                  android:layout_gravity="center_vertical">
 
                   <ImageView
                       android:id="@+id/iv_widget_bg"
                       android:layout_width="match_parent"
                       android:layout_height="match_parent"
-                      android:scaleType="centerCrop"
-                      android:src="@drawable/mid_night" />
+                      android:scaleType="fitXY" />
 
-                  <LinearLayout
+                  <FrameLayout
                       android:layout_width="match_parent"
                       android:layout_height="match_parent"
                       android:background="@drawable/widget_scrim_overlay"
-                      android:gravity="center_vertical"
-                      android:orientation="horizontal"
-                      android:paddingStart="16dp"
-                      android:paddingEnd="16dp">
+                      android:paddingStart="14dp"
+                      android:paddingEnd="14dp"
+                      android:paddingTop="5dp"
+                      android:paddingBottom="5dp">
 
+                      <!-- Top-Left: Sunrise Icon + Time -->
+                      <TextView
+                          android:id="@+id/tv_sunrise_time"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_gravity="top|start"
+                          android:maxLines="1"
+                          android:shadowColor="#E6000000"
+                          android:shadowDx="1"
+                          android:shadowDy="1"
+                          android:shadowRadius="3"
+                          android:text="🌅 06:15 AM"
+                          android:textColor="#FDE68A"
+                          android:textSize="9.5sp"
+                          android:textStyle="bold" />
+
+                      <!-- Top-Right: Sunset Icon + Time -->
+                      <TextView
+                          android:id="@+id/tv_sunset_time"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_gravity="top|end"
+                          android:maxLines="1"
+                          android:shadowColor="#E6000000"
+                          android:shadowDx="1"
+                          android:shadowDy="1"
+                          android:shadowRadius="3"
+                          android:text="🌇 05:11 PM"
+                          android:textColor="#FDBA74"
+                          android:textSize="9.5sp"
+                          android:textStyle="bold" />
+
+                      <!-- Dead-Center (Vertical & Horizontal): Live Salah / Alert Status -->
+                      <TextView
+                          android:id="@+id/tv_live_status"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_gravity="center"
+                          android:ellipsize="end"
+                          android:gravity="center"
+                          android:maxLines="1"
+                          android:shadowColor="#E6000000"
+                          android:shadowDx="1"
+                          android:shadowDy="1"
+                          android:shadowRadius="4"
+                          android:text="☀️ Salah Open"
+                          android:textColor="#FFFFFF"
+                          android:textSize="12.5sp"
+                          android:textStyle="bold" />
+
+                      <!-- Bottom-Left: Tasbih Icon + Today Count Only -->
                       <TextView
                           android:id="@+id/tv_today_count"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
-                          android:ellipsize="end"
+                          android:layout_gravity="bottom|start"
                           android:maxLines="1"
-                          android:shadowColor="#CC000000"
+                          android:shadowColor="#E6000000"
                           android:shadowDx="1"
                           android:shadowDy="1"
                           android:shadowRadius="3"
-                          android:text="📿 Today: 0"
+                          android:text="📿 0"
                           android:textColor="#34D399"
                           android:textSize="13sp"
                           android:textStyle="bold" />
 
-                      <TextView
-                          android:id="@+id/tv_live_status"
-                          android:layout_width="0dp"
-                          android:layout_height="wrap_content"
-                          android:layout_weight="1"
-                          android:ellipsize="end"
-                          android:gravity="center"
-                          android:maxLines="1"
-                          android:paddingStart="8dp"
-                          android:paddingEnd="8dp"
-                          android:shadowColor="#CC000000"
-                          android:shadowDx="1"
-                          android:shadowDy="1"
-                          android:shadowRadius="3"
-                          android:text="🌙 Salah Open"
-                          android:textColor="#FFFFFF"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-
+                      <!-- Bottom-Right: 2-Line Hijri Date Only (Year on top, Day+Month at bottom) -->
                       <LinearLayout
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
+                          android:layout_gravity="bottom|end"
                           android:gravity="end"
                           android:orientation="vertical">
 
                           <TextView
-                              android:id="@+id/tv_hijri_date"
+                              android:id="@+id/tv_hijri_year"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:ellipsize="end"
                               android:maxLines="1"
-                              android:shadowColor="#CC000000"
+                              android:shadowColor="#E6000000"
                               android:shadowDx="1"
                               android:shadowDy="1"
                               android:shadowRadius="3"
-                              android:text="25 Jumada II 1448"
-                              android:textColor="#FFFFFF"
-                              android:textSize="11sp"
+                              android:text="1448"
+                              android:textColor="#CBD5E1"
+                              android:textSize="9sp"
                               android:textStyle="bold" />
 
                           <TextView
-                              android:id="@+id/tv_greg_date"
+                              android:id="@+id/tv_hijri_day_month"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:ellipsize="end"
                               android:maxLines="1"
-                              android:shadowColor="#CC000000"
+                              android:shadowColor="#E6000000"
                               android:shadowDx="1"
                               android:shadowDy="1"
                               android:shadowRadius="3"
-                              android:text="Sat, 5 Dec"
-                              android:textColor="#E2E8F0"
-                              android:textSize="9.5sp"
+                              android:text="25 Jumada al-Akhirah"
+                              android:textColor="#FFFFFF"
+                              android:textSize="10sp"
                               android:textStyle="bold" />
                       </LinearLayout>
-                  </LinearLayout>
+
+                  </FrameLayout>
               </FrameLayout>
           </FrameLayout>
           EOF
 
-          # AppWidget Provider Metadata (Taller 64dp Google-style Card)
+          # Strict 4x1 AppWidget Provider Metadata
           cat << 'EOF' > android/app/src/main/res/xml/tasbih_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:initialLayout="@layout/tasbih_widget_layout"
               android:minWidth="250dp"
-              android:minHeight="62dp"
+              android:minHeight="40dp"
               android:targetCellWidth="4"
               android:targetCellHeight="1"
-              android:resizeMode="horizontal|vertical"
+              android:resizeMode="horizontal"
               android:updatePeriodMillis="1800000"
               android:widgetCategory="home_screen" />
           EOF
 
-          # Autonomous Native Kotlin Engine: Self-Calculating Solar + Hijri + Ramadan Backgrounds + AlarmManager
+          # Autonomous Native Kotlin Engine: Rounded Bitmap Clipper + Solar + Hijri + Sunnah Fast + AlarmManager
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihWidgetProvider.kt
           package com.ahm.tasbih
 
@@ -232,8 +313,17 @@ jobs:
           import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
           import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.PorterDuff
+          import android.graphics.PorterDuffXfermode
+          import android.graphics.Rect
+          import android.graphics.RectF
           import android.os.Build
+          import android.view.View
           import android.widget.RemoteViews
           import java.text.SimpleDateFormat
           import java.util.Calendar
@@ -280,6 +370,43 @@ jobs:
                           e.printStackTrace()
                       }
                   }
+
+                  // Creates a true rounded-corner Bitmap so zero square edges leak outside the widget capsule
+                  fun getRoundedScenicBitmap(context: Context, resId: Int): Bitmap? {
+                      return try {
+                          val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                          val raw = BitmapFactory.decodeResource(context.resources, resId, opts) ?: return null
+                          val targetW = 720
+                          val targetH = 144
+                          val scale = maxOf(targetW.toFloat() / raw.width, targetH.toFloat() / raw.height)
+                          val scaledW = (raw.width * scale).toInt()
+                          val scaledH = (raw.height * scale).toInt()
+                          val scaled = Bitmap.createScaledBitmap(raw, scaledW, scaledH, true)
+                          val cropX = ((scaledW - targetW) / 2).coerceAtLeast(0)
+                          val cropY = ((scaledH - targetH) / 2).coerceAtLeast(0)
+                          val cropped = Bitmap.createBitmap(scaled, cropX, cropY, targetW, targetH)
+
+                          val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                          val canvas = Canvas(output)
+                          val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                          val rect = Rect(0, 0, targetW, targetH)
+                          val rectF = RectF(rect)
+                          val radiusPx = 48f // Matches 20dp corner radius cleanly
+
+                          canvas.drawARGB(0, 0, 0, 0)
+                          paint.color = Color.BLACK
+                          canvas.drawRoundRect(rectF, radiusPx, radiusPx, paint)
+                          paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+                          canvas.drawBitmap(cropped, rect, rect, paint)
+
+                          if (raw != scaled) raw.recycle()
+                          if (scaled != cropped) scaled.recycle()
+                          output
+                      } catch (e: Exception) {
+                          e.printStackTrace()
+                          null
+                      }
+                  }
               }
 
               override fun onReceive(context: Context, intent: Intent) {
@@ -311,15 +438,16 @@ jobs:
                   val lng = prefs.getString("region_lng", "90.4125")?.toDoubleOrNull() ?: 90.4125
                   val manualOffset = prefs.getInt("manual_offset", 0)
                   val hijriOffset = prefs.getInt("hijri_offset", 0)
+                  val sunnahFastingEnabled = prefs.getBoolean("sunnah_fasting_enabled", true)
 
                   val tz = try { TimeZone.getTimeZone(tzId) } catch (e: Exception) { TimeZone.getDefault() }
                   val cal = Calendar.getInstance(tz)
                   val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.format(cal.time)
                   val savedDateKey = prefs.getString("today_date_key", todayKey) ?: todayKey
-                  val todayText = if (savedDateKey == todayKey) {
-                      prefs.getString("today_text", "📿 Today: 0") ?: "📿 Today: 0"
+                  val todayCountOnly = if (savedDateKey == todayKey) {
+                      prefs.getString("today_count_only", "📿 0") ?: "📿 0"
                   } else {
-                      "📿 Today: 0"
+                      "📿 0"
                   }
 
                   val currentMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
@@ -353,6 +481,9 @@ jobs:
                   val zawwalStartMin = noonMin - 8
                   val asrStartMin = noonMin + ((sunsetMin - noonMin) * 0.56).toInt()
 
+                  val sunriseText = "🌅 ${format12h(sunriseMin)}"
+                  val sunsetText = "🌇 ${format12h(sunsetMin)}"
+
                   // Hijri Date calculation (rolls over at Maghrib / Sunset)
                   val hijriCal = Calendar.getInstance(tz).apply {
                       timeInMillis = cal.timeInMillis
@@ -364,28 +495,42 @@ jobs:
                       hijriCal.get(Calendar.MONTH) + 1,
                       hijriCal.get(Calendar.DAY_OF_MONTH)
                   )
-                  val isRamadan = (hijri.second == 9)
+                  val hDay = hijri.first
+                  val hMonth = hijri.second
+                  val hYear = hijri.third
+                  val isRamadan = (hMonth == 9)
+
+                  // Sunnah Fasting Days Check (Ayyam al-Beed 13-15, Ashura 9-10 Muharram, Arafah 9 Dhul Hijjah, Shawwal 2-7)
+                  val isSunnahFastDay = sunnahFastingEnabled && !isRamadan && (
+                      (hDay in 13..15) ||
+                      (hMonth == 1 && (hDay == 9 || hDay == 10)) ||
+                      (hMonth == 12 && hDay == 9) ||
+                      (hMonth == 10 && hDay in 2..7)
+                  )
+
                   val monthNames = arrayOf(
                       "", "Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani",
                       "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban",
                       "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"
                   )
-                  val hijriText = "${hijri.first} ${monthNames[hijri.second]} ${hijri.third}"
-                  val gregText = SimpleDateFormat("EEE, d MMM", Locale.US).apply { timeZone = tz }.format(cal.time)
+                  val hijriYearText = "$hYear"
+                  val hijriDayMonthText = "$hDay ${monthNames[hMonth]}"
 
-                  // Select 1 of 8 Scenic Backgrounds (Sehri & Iftar automatically activate ONLY in Ramadan!)
+                  // Select 1 of 8 Scenic Backgrounds
                   val bgRes = when {
-                      isRamadan && currentMin in (sehriEndMin - 90) until fajrStartMin -> R.drawable.sehri_start
+                      (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 90) until fajrStartMin -> R.drawable.sehri_start
                       currentMin in fajrStartMin until (sunriseMin + 25) -> R.drawable.fajar_start
                       currentMin in (sunriseMin + 25) until 540 -> R.drawable.morning
                       currentMin in 540 until asrStartMin -> R.drawable.midday_9am_to_asar
                       currentMin in asrStartMin until (sunsetMin - 20) -> R.drawable.asar_start
-                      isRamadan && currentMin in (sunsetMin - 20)..(sunsetMin + 40) -> R.drawable.iftar_start
-                      currentMin in (sunsetMin - 20)..(sunsetMin + 65) -> R.drawable.magrib_start
+                      (isRamadan || isSunnahFastDay) && currentMin in (sunsetMin - 20)..(sunsetMin + 30) -> R.drawable.iftar_start
+                      currentMin in (sunsetMin - 20)..(sunsetMin + 60) -> R.drawable.magrib_start
                       else -> R.drawable.mid_night
                   }
 
-                  // Live Status Text & Color
+                  val roundedBgBitmap = getRoundedScenicBitmap(context, bgRes)
+
+                  // Dead-Center Live Status (Hidden at night after Iftar+30m until Fajr, except active Sehri countdown)
                   val (statusText, statusColorHex) = when {
                       currentMin in sunriseMin until (sunriseMin + 15) ->
                           Pair("⛔ Sunrise (No Salah)", "#FB7185")
@@ -395,19 +540,25 @@ jobs:
                           Pair("⛔ Sunset (No Salah)", "#FB7185")
                       currentMin in sehriEndMin until fajrStartMin ->
                           Pair("⏳ Fajr in ${fajrStartMin - currentMin}m (Pause)", "#FBBF24")
-                      currentMin in (sehriEndMin - 30) until sehriEndMin ->
+                      (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 30) until sehriEndMin ->
                           Pair("🥣 Sehri: ${sehriEndMin - currentMin}m left", "#38BDF8")
                       currentMin in sunsetMin until (sunsetMin + 30) ->
                           Pair("🍽️ Iftar Now (${format12h(sunsetMin)})", "#34D399")
-                      else -> {
-                          val icon = when {
-                              currentMin in fajrStartMin until (sunriseMin + 150) -> "🌅"
-                              currentMin in (sunriseMin + 150) until (sunsetMin - 60) -> "☀️"
-                              currentMin in (sunsetMin - 60)..(sunsetMin + 45) -> "🌇"
-                              else -> "🌙"
+                      // Daytime (Fajr Start to Sunset): Show Salah Open / Sunnah Fast badge
+                      currentMin in fajrStartMin until sunsetMin -> {
+                          if (isSunnahFastDay) {
+                              Pair("✨ Sunnah Fast • Salah Open", "#34D399")
+                          } else {
+                              val icon = when {
+                                  currentMin < (sunriseMin + 150) -> "🌅"
+                                  currentMin < (sunsetMin - 60) -> "☀️"
+                                  else -> "🌇"
+                              }
+                              Pair("$icon Salah Open", "#FFFFFF")
                           }
-                          Pair("$icon Salah Open", "#FFFFFF")
                       }
+                      // Nighttime (After Iftar + 30m until Fajr): Keep center completely clean/blank!
+                      else -> Pair("", "#FFFFFF")
                   }
 
                   val statusColor = try { Color.parseColor(statusColorHex) } catch (e: Exception) { Color.WHITE }
@@ -415,12 +566,26 @@ jobs:
                   for (appWidgetId in appWidgetIds) {
                       try {
                           val views = RemoteViews(context.packageName, R.layout.tasbih_widget_layout)
-                          views.setImageViewResource(R.id.iv_widget_bg, bgRes)
-                          views.setTextViewText(R.id.tv_today_count, todayText)
-                          views.setTextViewText(R.id.tv_live_status, statusText)
-                          views.setTextColor(R.id.tv_live_status, statusColor)
-                          views.setTextViewText(R.id.tv_hijri_date, hijriText)
-                          views.setTextViewText(R.id.tv_greg_date, gregText)
+                          if (roundedBgBitmap != null) {
+                              views.setImageViewBitmap(R.id.iv_widget_bg, roundedBgBitmap)
+                          } else {
+                              views.setImageViewResource(R.id.iv_widget_bg, bgRes)
+                          }
+
+                          views.setTextViewText(R.id.tv_sunrise_time, sunriseText)
+                          views.setTextViewText(R.id.tv_sunset_time, sunsetText)
+                          views.setTextViewText(R.id.tv_today_count, todayCountOnly)
+
+                          if (statusText.isEmpty()) {
+                              views.setViewVisibility(R.id.tv_live_status, View.GONE)
+                          } else {
+                              views.setViewVisibility(R.id.tv_live_status, View.VISIBLE)
+                              views.setTextViewText(R.id.tv_live_status, statusText)
+                              views.setTextColor(R.id.tv_live_status, statusColor)
+                          }
+
+                          views.setTextViewText(R.id.tv_hijri_year, hijriYearText)
+                          views.setTextViewText(R.id.tv_hijri_day_month, hijriDayMonthText)
 
                           val launchIntent = Intent(context, MainActivity::class.java).apply {
                               flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -438,7 +603,6 @@ jobs:
                       }
                   }
 
-                  // Schedule next autonomous background wake-up at next milestone or 15 mins (1 min during countdowns)
                   val inCountdown = (currentMin in (sehriEndMin - 30)..fajrStartMin) ||
                           (currentMin in sunriseMin..(sunriseMin + 15)) ||
                           (currentMin in zawwalStartMin..(noonMin + 8)) ||
@@ -462,7 +626,6 @@ jobs:
                   return String.format(Locale.US, "%02d:%02d %s", h12, m, p)
               }
 
-              // Tabular Islamic Civil / Umm al-Qura aligned Gregorian-to-Hijri converter
               private fun gregorianToHijri(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
                   val m = if (gm > 2) gm else gm + 12
                   val y = if (gm > 2) gy else gy - 1
@@ -511,7 +674,7 @@ jobs:
               receiver = ET.SubElement(app, "receiver")
               receiver.set(ns + "name", "com.ahm.tasbih.TasbihWidgetProvider")
               receiver.set(ns + "exported", "true")
-              receiver.set(ns + "label", "Tasbih Scenic Card")
+              receiver.set(ns + "label", "Tasbih 4x1 Scenic Bar")
 
               intent_filter = ET.SubElement(receiver, "intent-filter")
               for act in [
