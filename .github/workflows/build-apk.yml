@@ -39,7 +39,7 @@ jobs:
                           print(f"Sanitized: {repr(fname)} -> {clean}")
           '
 
-      - name: Prepare Compact Padded App Icon (0.36 Scale) & Enforce pubspec.yaml Path
+      - name: Prepare Compact Padded App Icon (0.56 Scale) & Enforce pubspec.yaml Path
         run: |
           pip install pillow || true
           python3 -c '
@@ -51,7 +51,7 @@ jobs:
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               w, h = img.size
-              scale = 0.36
+              scale = 0.56
               nw, nh = int(w * scale), int(h * scale)
               resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
               canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
