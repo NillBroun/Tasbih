@@ -39,7 +39,7 @@ jobs:
                           print(f"Sanitized: {repr(fname)} -> {clean}")
           '
 
-      - name: Prepare Compact Padded App Icon (0.56 Scale) & Enforce pubspec.yaml Path
+      - name: Prepare Full-White Balanced App Icon (0.64 Scale) & Enforce White Adaptive Background
         run: |
           pip install pillow || true
           python3 -c '
@@ -51,10 +51,10 @@ jobs:
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               w, h = img.size
-              scale = 0.56
+              scale = 0.64
               nw, nh = int(w * scale), int(h * scale)
               resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
-              canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+              canvas = Image.new("RGBA", (w, h), (255, 255, 255, 255))
               canvas.paste(resized, ((w - nw) // 2, (h - nh) // 2), resized)
               canvas.save(dst)
 
@@ -62,6 +62,7 @@ jobs:
               with open("pubspec.yaml", "r") as f:
                   pub = f.read()
               pub = pub.replace("assets/icon/app_icon.png", "assets/icon/app_icon_padded.png")
+              pub = re.sub(r"adaptive_icon_background:\s*[\"'\'']?#[0-9a-fA-F]+[\"'\'']?", "adaptive_icon_background: \"#FFFFFF\"", pub)
               with open("pubspec.yaml", "w") as f:
                   f.write(pub)
           '
