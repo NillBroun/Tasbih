@@ -39,7 +39,7 @@ jobs:
                           print(f"Sanitized: {repr(fname)} -> {clean}")
           '
 
-      - name: Prepare Padded App Icon (Compact, Balanced Launcher Icon)
+      - name: Prepare Padded App Icon (Compact 0.40 Scale Launcher Icon)
         run: |
           python3 -c '
           from PIL import Image
@@ -49,7 +49,7 @@ jobs:
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               w, h = img.size
-              scale = 0.52
+              scale = 0.40
               nw, nh = int(w * scale), int(h * scale)
               resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
               canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -63,7 +63,7 @@ jobs:
 
           mkdir -p android/app/src/main/kotlin/com/ahm/tasbih
 
-          # 1. MainActivity.kt: Native MediaPlayer + Native AlarmManager Scheduler Channel
+          # 1. MainActivity.kt: Native MediaPlayer (with App Volume) + Native AlarmManager Scheduler
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/MainActivity.kt
           package com.ahm.tasbih
 
@@ -73,6 +73,7 @@ jobs:
           import android.content.Intent
           import android.media.MediaPlayer
           import android.os.Build
+          import android.view.KeyEvent
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
@@ -87,12 +88,21 @@ jobs:
                       when (call.method) {
                           "playRaw" -> {
                               val rawName = call.argument<String>("name") ?: ""
-                              playRawSound(rawName)
+                              val vol = (call.argument<Double>("volume") ?: 0.6).toFloat().coerceIn(0.05f, 1.0f)
+                              playRawSound(rawName, vol)
                               result.success(true)
                           }
                           "stopRaw" -> {
                               stopRawSound()
-                              TasbihAlarmReceiver.stopActiveAlarmSound()
+                              TasbihAlarmReceiver.stopActiveAlarmSound(this)
+                              result.success(true)
+                          }
+                          "setAlertVolume" -> {
+                              val vol = (call.argument<Double>("volume") ?: 0.6).toFloat().coerceIn(0.05f, 1.0f)
+                              getSharedPreferences("TasbihAlarmPrefs", Context.MODE_PRIVATE)
+                                  .edit()
+                                  .putFloat("alert_volume", vol)
+                                  .apply()
                               result.success(true)
                           }
                           "scheduleNativeAlarm" -> {
@@ -105,13 +115,24 @@ jobs:
                               result.success(true)
                           }
                           "cancelAllNativeAlarms" -> {
-                              val maxId = call.argument<Int>("maxId") ?: 300
+                              val maxId = call.argument<Int>("maxId") ?: 350
                               cancelAllNativeAlarms(maxId)
                               result.success(true)
                           }
                           else -> result.notImplemented()
                       }
                   }
+              }
+
+              // Instantly silence active background alarm if Volume Up/Down is pressed while app is open
+              override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+                  if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                      if (TasbihAlarmReceiver.isPlaying()) {
+                          TasbihAlarmReceiver.stopActiveAlarmSound(this)
+                          return true
+                      }
+                  }
+                  return super.onKeyDown(keyCode, event)
               }
 
               private fun scheduleNativeAlarm(
@@ -180,12 +201,13 @@ jobs:
                   }
               }
 
-              private fun playRawSound(rawName: String) {
+              private fun playRawSound(rawName: String, volume: Float) {
                   try {
                       stopRawSound()
                       val resId = resources.getIdentifier(rawName, "raw", packageName)
                       if (resId != 0) {
                           mediaPlayer = MediaPlayer.create(this, resId)?.apply {
+                              setVolume(volume, volume)
                               setOnCompletionListener { mp ->
                                   mp.release()
                                   if (mediaPlayer == mp) mediaPlayer = null
@@ -217,7 +239,7 @@ jobs:
           }
           EOF
 
-          # 2. TasbihAlarmReceiver.kt: Autonomous Background WakeLock + MediaPlayer + High-Priority Notification
+          # 2. TasbihAlarmReceiver.kt: Background MediaPlayer + App Volume + Instant Stop on Volume/Power Keys
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihAlarmReceiver.kt
           package com.ahm.tasbih
 
@@ -227,6 +249,7 @@ jobs:
           import android.content.BroadcastReceiver
           import android.content.Context
           import android.content.Intent
+          import android.content.IntentFilter
           import android.media.AudioAttributes
           import android.media.AudioManager
           import android.media.MediaPlayer
@@ -240,8 +263,18 @@ jobs:
                   const val ACTION_PLAY_ALARM = "com.ahm.tasbih.ACTION_PLAY_NATIVE_ALARM"
                   const val ACTION_DISMISS_ALARM = "com.ahm.tasbih.ACTION_DISMISS_NATIVE_ALARM"
                   private var activePlayer: MediaPlayer? = null
+                  private var activeAlarmId: Int = -1
+                  private var hardwareButtonReceiver: BroadcastReceiver? = null
 
-                  fun stopActiveAlarmSound() {
+                  fun isPlaying(): Boolean {
+                      return try {
+                          activePlayer?.isPlaying == true
+                      } catch (_: Exception) {
+                          false
+                      }
+                  }
+
+                  fun stopActiveAlarmSound(context: Context? = null) {
                       try {
                           activePlayer?.let {
                               if (it.isPlaying) it.stop()
@@ -251,14 +284,63 @@ jobs:
                       } finally {
                           activePlayer = null
                       }
+
+                      if (context != null) {
+                          unregisterHardwareReceiver(context.applicationContext)
+                          if (activeAlarmId != -1) {
+                              try {
+                                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                  nm.cancel(activeAlarmId)
+                              } catch (_: Exception) {}
+                          }
+                      }
+                      activeAlarmId = -1
+                  }
+
+                  private fun registerHardwareReceiver(appContext: Context) {
+                      unregisterHardwareReceiver(appContext)
+                      val rcv = object : BroadcastReceiver() {
+                          override fun onReceive(ctx: Context?, intent: Intent?) {
+                              val act = intent?.action ?: return
+                              if (act == Intent.ACTION_SCREEN_OFF ||
+                                  act == Intent.ACTION_SCREEN_ON ||
+                                  act == "android.media.VOLUME_CHANGED_ACTION"
+                              ) {
+                                  stopActiveAlarmSound(appContext)
+                              }
+                          }
+                      }
+                      val filter = IntentFilter().apply {
+                          addAction(Intent.ACTION_SCREEN_OFF)
+                          addAction(Intent.ACTION_SCREEN_ON)
+                          addAction("android.media.VOLUME_CHANGED_ACTION")
+                      }
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                              appContext.registerReceiver(rcv, filter, Context.RECEIVER_EXPORTED)
+                          } else {
+                              appContext.registerReceiver(rcv, filter)
+                          }
+                          hardwareButtonReceiver = rcv
+                      } catch (_: Exception) {}
+                  }
+
+                  private fun unregisterHardwareReceiver(appContext: Context) {
+                      hardwareButtonReceiver?.let {
+                          try {
+                              appContext.unregisterReceiver(it)
+                          } catch (_: Exception) {}
+                      }
+                      hardwareButtonReceiver = null
                   }
               }
 
               override fun onReceive(context: Context, intent: Intent) {
+                  val appCtx = context.applicationContext
                   if (intent.action == ACTION_DISMISS_ALARM) {
-                      stopActiveAlarmSound()
+                      stopActiveAlarmSound(appCtx)
                       val notifId = intent.getIntExtra("alarm_id", 1001)
-                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       nm.cancel(notifId)
                       return
                   }
@@ -268,8 +350,10 @@ jobs:
                   val title = intent.getStringExtra("title") ?: "Tasbih Alert"
                   val body = intent.getStringExtra("body") ?: ""
 
-                  // Acquire brief WakeLock so screen/CPU wakes up even in deep sleep on Samsung devices
-                  val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                  val prefs = appCtx.getSharedPreferences("TasbihAlarmPrefs", Context.MODE_PRIVATE)
+                  val alertVolume = prefs.getFloat("alert_volume", 0.6f).coerceIn(0.05f, 1.0f)
+
+                  val pm = appCtx.getSystemService(Context.POWER_SERVICE) as PowerManager
                   val wakeLock = pm.newWakeLock(
                       PowerManager.PARTIAL_WAKE_LOCK,
                       "Tasbih::AlarmWakeLock"
@@ -278,13 +362,13 @@ jobs:
                       wakeLock.acquire(15_000L)
                   } catch (_: Exception) {}
 
-                  // 1. Play res/raw MP3 directly via Native MediaPlayer on Alarm/Notification stream
+                  // 1. Play res/raw MP3 directly via Native MediaPlayer scaled by user's in-app volume
                   try {
-                      stopActiveAlarmSound()
-                      val resId = context.resources.getIdentifier(rawName, "raw", context.packageName)
+                      stopActiveAlarmSound(appCtx)
+                      val resId = appCtx.resources.getIdentifier(rawName, "raw", appCtx.packageName)
                       if (resId != 0) {
                           val mp = MediaPlayer()
-                          val afd = context.resources.openRawResourceFd(resId)
+                          val afd = appCtx.resources.openRawResourceFd(resId)
                           if (afd != null) {
                               mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                               afd.close()
@@ -300,11 +384,17 @@ jobs:
                                   mp.setAudioStreamType(AudioManager.STREAM_ALARM)
                               }
                               mp.prepare()
+                              mp.setVolume(alertVolume, alertVolume)
                               mp.setOnCompletionListener { player ->
                                   player.release()
-                                  if (activePlayer == player) activePlayer = null
+                                  if (activePlayer == player) {
+                                      activePlayer = null
+                                      unregisterHardwareReceiver(appCtx)
+                                  }
                               }
                               activePlayer = mp
+                              activeAlarmId = alarmId
+                              registerHardwareReceiver(appCtx)
                               mp.start()
                           }
                       }
@@ -312,10 +402,10 @@ jobs:
                       e.printStackTrace()
                   }
 
-                  // 2. Show visible heads-up notification with tap-to-open & dismiss action
+                  // 2. Show heads-up notification with tap-to-open & Stop Sound action
                   try {
                       val channelId = "tasbih_native_alarm_channel_v1"
-                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                           val channel = NotificationChannel(
                               channelId,
@@ -324,33 +414,33 @@ jobs:
                           ).apply {
                               description = "Scheduled Islamic alerts"
                               enableVibration(true)
-                              setSound(null, null) // Sound handled directly by MediaPlayer above
+                              setSound(null, null)
                           }
                           nm.createNotificationChannel(channel)
                       }
 
-                      val openIntent = Intent(context, MainActivity::class.java).apply {
+                      val openIntent = Intent(appCtx, MainActivity::class.java).apply {
                           flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                       }
                       val openPi = PendingIntent.getActivity(
-                          context,
+                          appCtx,
                           alarmId,
                           openIntent,
                           PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                       )
 
-                      val stopIntent = Intent(context, TasbihAlarmReceiver::class.java).apply {
+                      val stopIntent = Intent(appCtx, TasbihAlarmReceiver::class.java).apply {
                           action = ACTION_DISMISS_ALARM
                           putExtra("alarm_id", alarmId)
                       }
                       val stopPi = PendingIntent.getBroadcast(
-                          context,
+                          appCtx,
                           alarmId + 5000,
                           stopIntent,
                           PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                       )
 
-                      val notification = NotificationCompat.Builder(context, channelId)
+                      val notification = NotificationCompat.Builder(appCtx, channelId)
                           .setSmallIcon(R.mipmap.ic_launcher)
                           .setContentTitle(title)
                           .setContentText(body)
@@ -358,6 +448,7 @@ jobs:
                           .setPriority(NotificationCompat.PRIORITY_MAX)
                           .setCategory(NotificationCompat.CATEGORY_ALARM)
                           .setAutoCancel(true)
+                          .setDeleteIntent(stopPi)
                           .setContentIntent(openPi)
                           .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Sound", stopPi)
                           .build()
@@ -378,7 +469,7 @@ jobs:
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
 
-          # Borderless Dark Scrim Overlay (Zero white border lines)
+          # Borderless Dark Scrim Overlay
           cat << 'EOF' > android/app/src/main/res/drawable/widget_scrim_overlay.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
