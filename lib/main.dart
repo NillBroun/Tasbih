@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:hijri/hijri_calendar.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -353,7 +352,7 @@ const List<RegionInfo> kGlobalRegions = [
 ];
 
 // ============================================================================
-// 2. OFFLINE SOLAR, HIJRI & SUNNAH FASTING ENGINE (WITH LIVE MM:SS COUNTDOWN)
+// 2. OFFLINE SOLAR, HIJRI & SUNNAH FASTING ENGINE (100% SYNCED WITH WIDGET)
 // ============================================================================
 
 class DailySolarTimes {
@@ -397,6 +396,47 @@ class LiveTimingStatus {
 }
 
 class SolarEngine {
+  static const List<String> kHijriMonthNames = [
+    '',
+    'Muharram',
+    'Safar',
+    "Rabi' al-Awwal",
+    "Rabi' al-Thani",
+    'Jumada al-Ula',
+    'Jumada al-Akhirah',
+    'Rajab',
+    "Sha'ban",
+    'Ramadan',
+    'Shawwal',
+    "Dhu al-Qi'dah",
+    'Dhu al-Hijjah',
+  ];
+
+  static List<int> gregorianToHijri(int gy, int gm, int gd) {
+    final int m = gm > 2 ? gm : gm + 12;
+    final int y = gm > 2 ? gy : gy - 1;
+    final int a = y ~/ 100;
+    final int b = 2 - a + (a ~/ 4);
+    final int jd = (365.25 * (y + 4716)).floor() +
+        (30.6001 * (m + 1)).floor() +
+        gd +
+        b -
+        1524;
+    final int l = jd - 1948440 + 10632;
+    final int n = (l - 1) ~/ 10631;
+    final int l2 = l - 10631 * n + 354;
+    final int j = ((10985 - l2) ~/ 5316) * ((50 * l2) ~/ 17719) +
+        (l2 ~/ 5670) * ((43 * l2) ~/ 15238);
+    final int l3 = l2 -
+        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
+        (j ~/ 16) * ((15238 * j) ~/ 43) +
+        29;
+    final int hMonth = ((24 * l3) ~/ 709).clamp(1, 12);
+    final int hDay = (l3 - (709 * hMonth) ~/ 24).clamp(1, 30);
+    final int hYear = 30 * n + j - 30;
+    return [hDay, hMonth, hYear];
+  }
+
   static tz.TZDateTime nowInRegion(RegionInfo region) {
     try {
       final location = tz.getLocation(region.timezone);
@@ -494,19 +534,19 @@ class SolarEngine {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  static String? getSunnahFastReason(HijriCalendar hijri) {
-    if (hijri.hMonth == 9) return null;
-    if (hijri.hMonth == 1 && (hijri.hDay == 9 || hijri.hDay == 10)) {
-      return 'Ashura Fast (${hijri.hDay} Muharram)';
+  static String? getSunnahFastReasonFromParts(int hDay, int hMonth) {
+    if (hMonth == 9) return null;
+    if (hMonth == 1 && (hDay == 9 || hDay == 10)) {
+      return 'Ashura Fast ($hDay Muharram)';
     }
-    if (hijri.hMonth == 12 && hijri.hDay == 9) {
+    if (hMonth == 12 && hDay == 9) {
       return 'Day of Arafah Fast (9 Dhul Hijjah)';
     }
-    if (hijri.hMonth == 10 && (hijri.hDay >= 2 && hijri.hDay <= 7)) {
-      return 'Shawwal Sunnah Fast (${hijri.hDay} Shawwal)';
+    if (hMonth == 10 && (hDay >= 2 && hDay <= 7)) {
+      return 'Shawwal Sunnah Fast ($hDay Shawwal)';
     }
-    if (hijri.hDay >= 13 && hijri.hDay <= 15) {
-      return 'Ayyam al-Beed Fast (${hijri.hDay} ${hijri.longMonthName})';
+    if (hDay >= 13 && hDay <= 15) {
+      return 'Ayyam al-Beed Fast ($hDay ${kHijriMonthNames[hMonth]})';
     }
     return null;
   }
@@ -527,13 +567,16 @@ class SolarEngine {
       hijriBaseDate = hijriBaseDate.add(const Duration(days: 1));
     }
     hijriBaseDate = hijriBaseDate.add(Duration(days: hijriDayAdjustment));
-    final hijri = HijriCalendar.fromDate(hijriBaseDate);
-    final String hijriStr =
-        '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear}';
+    final hParts = gregorianToHijri(
+        hijriBaseDate.year, hijriBaseDate.month, hijriBaseDate.day);
+    final int hDay = hParts[0];
+    final int hMonth = hParts[1];
+    final int hYear = hParts[2];
+    final String hijriStr = '$hDay ${kHijriMonthNames[hMonth]} $hYear';
     final String gregStr = DateFormat('EEE, d MMM').format(now);
-    final bool isRamadan = (hijri.hMonth == 9);
-    final bool isSunnahFast =
-        sunnahFastingEnabled && getSunnahFastReason(hijri) != null;
+    final bool isRamadan = (hMonth == 9);
+    final bool isSunnahFast = sunnahFastingEnabled &&
+        getSunnahFastReasonFromParts(hDay, hMonth) != null;
 
     String phase = 'night';
     if (currentMin >= times.fajrStartMin &&
@@ -760,8 +803,10 @@ class NotificationService {
         final hijriDayDate = DateTime(
                 targetDate.year, targetDate.month, targetDate.day)
             .add(Duration(days: hijriDayAdjustment));
-        final hijri = HijriCalendar.fromDate(hijriDayDate);
-        final sunnahReason = SolarEngine.getSunnahFastReason(hijri);
+        final hParts = SolarEngine.gregorianToHijri(
+            hijriDayDate.year, hijriDayDate.month, hijriDayDate.day);
+        final sunnahReason =
+            SolarEngine.getSunnahFastReasonFromParts(hParts[0], hParts[1]);
         final bool isSunnahDay =
             alertSunnahFasting && sunnahReason != null;
 
@@ -974,7 +1019,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   int _manualTimeOffset = 0;
   int _hijriDayOffset = 0;
 
-  // Audio Alerts, Volume & Tahajjud Settings
   double _alertVolume = 0.60;
   bool _alertTahajjud = false;
   int _tahajjudMinutesBeforeFajr = 45;
@@ -1625,7 +1669,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // HOME SCREEN
+  // HOME SCREEN (COMPACT DHIKR CARD + SMALLER BOTTOM BUTTONS + SYNCED HIJRI)
   // ==========================================================================
 
   Widget _buildHomeScreen() {
@@ -1655,15 +1699,16 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             behavior: HitTestBehavior.opaque,
             onTap: _incrementCounter,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               child: Column(
                 children: [
+                  // Top Header Bar
                   Row(
                     children: [
                       Text(
                         'Tasbih',
                         style: TextStyle(
-                          fontSize: 23,
+                          fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: _primaryText,
                           letterSpacing: -0.5,
@@ -1673,7 +1718,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 7),
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: _cardColor,
                             borderRadius: BorderRadius.circular(20),
@@ -1693,14 +1738,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     color: _liveStatus.isForbidden
                                         ? const Color(0xFFFB7185)
                                         : _accentEmerald,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 1),
                               ],
                               Text(
                                 _liveStatus.hijriFormatted,
@@ -1708,7 +1753,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize:
-                                      _liveStatus.label.isEmpty ? 12 : 10,
+                                      _liveStatus.label.isEmpty ? 11.5 : 10,
                                   fontWeight: FontWeight.w700,
                                   color: _liveStatus.label.isEmpty
                                       ? _primaryText
@@ -1721,7 +1766,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       ),
                       const SizedBox(width: 8),
                       InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(13),
                         onTap: () {
                           Navigator.of(navContext).push(
                             MaterialPageRoute(
@@ -1730,31 +1775,32 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           );
                         },
                         child: Container(
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: _cardColor,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(13),
                             border: Border.all(
                               width: 1.5,
                               color: _secondaryText.withOpacity(0.25),
                             ),
                           ),
                           child: Icon(Icons.menu_rounded,
-                              color: _primaryText, size: 26),
+                              color: _primaryText, size: 24),
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
+                  // Compact Dhikr Selector Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: _cardColor,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         width: 1.5,
                         color: _secondaryText.withOpacity(0.22),
@@ -1770,29 +1816,29 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                 currentDhikr.title,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 15 * _fontScale,
+                                  fontSize: 13 * _fontScale,
                                   fontWeight: FontWeight.w800,
                                   color: _accentEmerald,
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 5),
                               Text(
                                 currentDhikr.arabic,
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
                                 style: TextStyle(
-                                  fontSize: 28 * _fontScale,
+                                  fontSize: 22 * _fontScale,
                                   fontWeight: FontWeight.w800,
-                                  height: 1.4,
+                                  height: 1.3,
                                   color: _primaryText,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 4),
                               Text(
                                 currentDhikr.meaning,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 13 * _fontScale,
+                                  fontSize: 11.5 * _fontScale,
                                   fontWeight: FontWeight.w600,
                                   color: _secondaryText,
                                 ),
@@ -1800,34 +1846,34 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(18),
                               onTap: () => _switchDhikr(-1),
                               child: Padding(
-                                padding: const EdgeInsets.all(6.0),
+                                padding: const EdgeInsets.all(4.0),
                                 child: Icon(Icons.keyboard_arrow_up_rounded,
-                                    color: _primaryText, size: 28),
+                                    color: _primaryText, size: 24),
                               ),
                             ),
                             Text(
                               '${safeIdx + 1}/${visibleList.length}',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
                                 color: _secondaryText,
                               ),
                             ),
                             InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(18),
                               onTap: () => _switchDhikr(1),
                               child: Padding(
-                                padding: const EdgeInsets.all(6.0),
+                                padding: const EdgeInsets.all(4.0),
                                 child: Icon(Icons.keyboard_arrow_down_rounded,
-                                    color: _primaryText, size: 28),
+                                    color: _primaryText, size: 24),
                               ),
                             ),
                           ],
@@ -1836,6 +1882,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
+                  // Center Counter Ring
                   Expanded(
                     child: Center(
                       child: Stack(
@@ -1888,45 +1935,46 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
+                  // Compact Bottom Row (Smaller Refresh & Smaller Today/Total Pill)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       InkWell(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(20),
                         onTap: _resetCurrentSession,
                         child: Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(8.5),
                           decoration: BoxDecoration(
                             color: _cardColor,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              width: 1.5,
+                              width: 1.3,
                               color: _secondaryText.withOpacity(0.28),
                             ),
                           ),
                           child: Icon(Icons.refresh_rounded,
-                              size: 22, color: _primaryText),
+                              size: 18, color: _primaryText),
                         ),
                       ),
                       InkWell(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(20),
                         onTap: () => _confirmResetDhikrTotal(
                             navContext, currentDhikr.title, currentDhikrTotal),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 11),
+                              horizontal: 13, vertical: 7.5),
                           decoration: BoxDecoration(
                             color: _cardColor,
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              width: 1.5,
+                              width: 1.3,
                               color: _accentEmerald.withOpacity(0.45),
                             ),
                           ),
                           child: Text(
                             'Today: $currentDhikrToday  •  Total: $currentDhikrTotal',
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: _accentEmerald,
                             ),
@@ -1935,7 +1983,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                 ],
               ),
             ),
@@ -2457,7 +2505,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             color: _secondaryText),
                       ),
                       const SizedBox(height: 14),
-                      // Solid 3D Facebook Button
                       Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
