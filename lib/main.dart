@@ -1475,7 +1475,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     final pageController = PageController();
     int currentPage = 0;
 
-    final List> slides = [
+    final slides = [
       {
         'icon': Icons.touch_app_rounded,
         'title': 'Smart Tasbih Counter',
