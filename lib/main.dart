@@ -796,7 +796,6 @@ class NotificationService {
           }
         }
 
-        // Tahajjud Reminder (custom minutes before Fajr)
         if (alertTahajjud) {
           final tahajjudMin = solar.fajrStartMin - tahajjudMinutesBeforeFajr;
           await scheduleNativeBackgroundAlert(
@@ -808,7 +807,6 @@ class NotificationService {
           );
         }
 
-        // Sunnah Fasting evening preparation reminder
         if (isSunnahDay && dayOffset > 0) {
           final prevDate = now.add(Duration(days: dayOffset - 1));
           final prevSolar =
@@ -1463,178 +1461,166 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 child: CircularProgressIndicator(color: _accentEmerald),
               ),
             )
-          : (_showOnboarding ? _buildOnboardingSlider() : _buildHomeScreen()),
+          : (_showOnboarding ? _buildSingleWelcomeGuide() : _buildHomeScreen()),
     );
   }
 
   // ==========================================================================
-  // ONE-TIME WELCOME & FEATURE GUIDE SLIDER
+  // SINGLE-CARD ONE-TIME WELCOME & FEATURE GUIDE
   // ==========================================================================
 
-  Widget _buildOnboardingSlider() {
-    final pageController = PageController();
-    int currentPage = 0;
-
-    final slides = [
-      {
-        'icon': Icons.touch_app_rounded,
-        'title': 'Smart Tasbih Counter',
-        'subtitle':
-            'Tap anywhere on the screen to count your Dhikr. Use ▲ / ▼ arrows to switch Dhikr, tick your favorites in Manage Dhikr List, and hear a gentle chime when your target completes.',
-      },
-      {
-        'icon': Icons.menu_book_rounded,
-        'title': '115 Duas in 12 Languages',
-        'subtitle':
-            'Read authentic daily Duas in 12 languages. Tap ♥ in the top bar to view your saved favorites, or tap + to add and store your own personal Duas.',
-      },
-      {
-        'icon': Icons.notifications_active_rounded,
-        'title': 'Prayer, Tahajjud & Fasting Alerts',
-        'subtitle':
-            'Automatic background audio alerts for Tahajjud, Sehri, Fajr, Iftar, Sunnah fasting days & forbidden Salah windows—with custom in-app volume and instant stop via Volume or Power keys.',
-      },
-      {
-        'icon': Icons.widgets_rounded,
-        'title': 'Live 4×1 Scenic Home Widget',
-        'subtitle':
-            'Add the 4×1 Tasbih widget to your home screen for Hijri dates, daily Dhikr counts, 8 time-of-day scenic themes, and live MM:SS countdowns during forbidden Salah times.',
-      },
-    ];
-
-    return StatefulBuilder(
-      builder: (ctx, setSlideState) {
-        final bool isLast = currentPage == slides.length - 1;
-        return Scaffold(
-          backgroundColor: _bgColor,
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+  Widget _buildSingleWelcomeGuide() {
+    Widget featureRow(IconData icon, String title, String desc) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: _accentEmerald.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 22, color: _accentEmerald),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _completeOnboarding,
-                      child: Text(
-                        'Skip',
-                        style: TextStyle(
-                          color: _secondaryText,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: _primaryText,
                     ),
                   ),
-                  Expanded(
-                    child: PageView.builder(
-                      controller: pageController,
-                      itemCount: slides.length,
-                      onPageChanged: (idx) =>
-                          setSlideState(() => currentPage = idx),
-                      itemBuilder: (_, idx) {
-                        final item = slides[idx];
-                        return Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                color: _accentEmerald.withOpacity(0.14),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  width: 2,
-                                  color: _accentEmerald.withOpacity(0.5),
-                                ),
-                              ),
-                              child: Icon(
-                                item['icon'] as IconData,
-                                size: 46,
-                                color: _accentEmerald,
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                            Text(
-                              item['title'] as String,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 23,
-                                fontWeight: FontWeight.w900,
-                                color: _primaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              item['subtitle'] as String,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                                height: 1.55,
-                                color: _secondaryText,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(slides.length, (idx) {
-                      final active = idx == currentPage;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: active ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: active
-                              ? _accentEmerald
-                              : _secondaryText.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _accentEmerald,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: () {
-                        if (isLast) {
-                          _completeOnboarding();
-                        } else {
-                          pageController.nextPage(
-                            duration: const Duration(milliseconds: 280),
-                            curve: Curves.easeOut,
-                          );
-                        }
-                      },
-                      child: Text(
-                        isLast ? 'Get Started' : 'Next',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                  const SizedBox(height: 3),
+                  Text(
+                    desc,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                      color: _secondaryText,
                     ),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: _bgColor,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const SizedBox(height: 6),
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: _accentEmerald.withOpacity(0.14),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      width: 2, color: _accentEmerald.withOpacity(0.45)),
+                ),
+                child: Icon(Icons.mosque_rounded,
+                    size: 34, color: _accentEmerald),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Welcome to Tasbih',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: _primaryText,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Quick Guide to All Features',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _accentEmerald,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      width: 1.5,
+                      color: _secondaryText.withOpacity(0.24),
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        featureRow(
+                          Icons.touch_app_rounded,
+                          'Smart Dhikr Counter',
+                          'Tap anywhere on the screen to count. Switch Dhikr using ▲ / ▼ arrows, tick your preferred Dhikr in Manage Dhikr List, and hear a chime when your target completes.',
+                        ),
+                        featureRow(
+                          Icons.menu_book_rounded,
+                          '115 Duas in 12 Languages',
+                          'Read authentic daily Duas in 12 languages. Tap the ♥ circle in the top bar for favorites, or tap the + circle to add your own personal Duas.',
+                        ),
+                        featureRow(
+                          Icons.notifications_active_rounded,
+                          '9 Islamic Background Alerts',
+                          'Automatic audio alerts for Tahajjud, Sehri, Fajr, Iftar, Sunnah fasting & forbidden Salah times—with in-app volume slider and instant stop via Volume or Power keys.',
+                        ),
+                        featureRow(
+                          Icons.widgets_rounded,
+                          'Live 4×1 Scenic Home Widget',
+                          'Add the 4×1 widget to your home screen for Hijri dates, daily Dhikr counts, 8 time-of-day themes, and live MM:SS countdowns during forbidden Salah times.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _accentEmerald,
+                    foregroundColor: Colors.black,
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: _completeOnboarding,
+                  child: const Text(
+                    'Get Started',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -2470,23 +2456,60 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             fontWeight: FontWeight.w600,
                             color: _secondaryText),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(width: 1.5, color: _accentEmerald),
+                      const SizedBox(height: 14),
+                      // Solid 3D Facebook Button
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFF2D88FF),
+                              Color(0xFF1877F2),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0D47A1).withOpacity(0.55),
+                              offset: const Offset(0, 4),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
-                        onPressed: () async {
-                          final uri =
-                              Uri.parse('https://www.facebook.com/Officialahm');
-                          await launchUrl(uri,
-                              mode: LaunchMode.externalApplication);
-                        },
-                        icon: Icon(Icons.open_in_new_rounded,
-                            size: 16, color: _accentEmerald),
-                        label: Text('Connect on Facebook',
-                            style: TextStyle(
-                                color: _accentEmerald,
-                                fontWeight: FontWeight.w700)),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () async {
+                              final uri = Uri.parse(
+                                  'https://www.facebook.com/Officialahm');
+                              await launchUrl(uri,
+                                  mode: LaunchMode.externalApplication);
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 22, vertical: 12),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.facebook_rounded,
+                                      size: 20, color: Colors.white),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Connect on Facebook',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -2609,7 +2632,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // Active Schedule + In-App Alert Volume Control Card
               Container(
                 padding: const EdgeInsets.all(14),
                 margin: const EdgeInsets.only(bottom: 16),
@@ -2699,7 +2721,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 ),
               ),
 
-              // 1. Tahajjud Reminder (with customizable minutes before Fajr)
               buildCleanAlertCard(
                 title: 'Tahajjud Prayer Reminder',
                 description:
@@ -2769,7 +2790,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 ),
               ),
 
-              // 2. Sunnah Fasting Reminders
               buildCleanAlertCard(
                 title: 'Sunnah Fasting Reminders',
                 description:
@@ -2779,7 +2799,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     toggleAlert(() => _alertSunnahFasting = v),
               ),
 
-              // 3. Sehri Start Reminder
               buildCleanAlertCard(
                 title: 'Sehri Start Reminder',
                 description:
@@ -2788,7 +2807,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriStart = v),
               ),
 
-              // 4. Sehri Ending Warning
               buildCleanAlertCard(
                 title: 'Sehri Ending Warning',
                 description:
@@ -2797,7 +2815,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriWarning = v),
               ),
 
-              // 5. Sehri Stop Alert
               buildCleanAlertCard(
                 title: 'Sehri Stop Alert (3m Pause)',
                 description:
@@ -2807,7 +2824,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriStop = v),
               ),
 
-              // 6. Fajr Start / Azan Alert
               buildCleanAlertCard(
                 title: 'Fajr Start / Azan Alert',
                 description:
@@ -2816,7 +2832,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertFajrAzan = v),
               ),
 
-              // 7. Iftar / Sunset Takbir Alert
               buildCleanAlertCard(
                 title: 'Iftar / Sunset Takbir Alert',
                 description:
@@ -2825,7 +2840,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertIftarTakbir = v),
               ),
 
-              // 8. Forbidden Salah Times
               buildCleanAlertCard(
                 title: 'Forbidden Salah Times (3 Windows)',
                 description:
@@ -2836,7 +2850,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     toggleAlert(() => _alertForbiddenTimes = v),
               ),
 
-              // 9. Tasbih Target Reached Chime
               buildCleanAlertCard(
                 title: 'Tasbih Target Reached Chime',
                 description:
@@ -2985,7 +2998,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     fontWeight: FontWeight.w900)),
             iconTheme: IconThemeData(color: _primaryText),
             actions: [
-              // Circular Heart (Favorites Filter) Button
               InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: () {
@@ -3020,7 +3032,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(width: 10),
-              // Circular Plus (Add Custom Dua) Button
               Padding(
                 padding: const EdgeInsets.only(right: 14),
                 child: InkWell(
