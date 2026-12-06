@@ -675,7 +675,7 @@ class SolarEngine {
 }
 
 // ============================================================================
-// 3. NATIVE AUDIO & BACKGROUND ALARM ENGINE (WORKS EVEN WHEN APP IS CLOSED)
+// 3. NATIVE AUDIO & BACKGROUND ALARM ENGINE (9 ALERTS + IN-APP VOLUME)
 // ============================================================================
 
 class NotificationService {
@@ -705,24 +705,18 @@ class NotificationService {
     } catch (_) {}
   }
 
-  Future<void> playRawTone(String rawNameWithoutExt) async {
+  Future<void> setAlertVolume(double volume) async {
     try {
-      await _audioChannel.invokeMethod('playRaw', {'name': rawNameWithoutExt});
+      await _audioChannel.invokeMethod('setAlertVolume', {'volume': volume});
     } catch (_) {}
   }
 
-  Future<void> triggerTest5SecAlarm() async {
+  Future<void> playRawTone(String rawNameWithoutExt,
+      {double volume = 0.6}) async {
     try {
-      await init();
-      final triggerMillis = DateTime.now()
-          .add(const Duration(seconds: 5))
-          .millisecondsSinceEpoch;
-      await _audioChannel.invokeMethod('scheduleNativeAlarm', {
-        'id': 999,
-        'triggerMillis': triggerMillis,
-        'rawName': 'urgent_alert',
-        'title': '🔔 Tasbih Test Alert',
-        'body': 'Background audio alert is working properly on your device!',
+      await _audioChannel.invokeMethod('playRaw', {
+        'name': rawNameWithoutExt,
+        'volume': volume,
       });
     } catch (_) {}
   }
@@ -731,6 +725,9 @@ class NotificationService {
     required RegionInfo region,
     required int manualOffsetMinutes,
     required int hijriDayAdjustment,
+    required double alertVolume,
+    required bool alertTahajjud,
+    required int tahajjudMinutesBeforeFajr,
     required bool alertSehriStart,
     required bool alertSehriWarning,
     required bool alertSehriStop,
@@ -741,8 +738,9 @@ class NotificationService {
   }) async {
     try {
       await init();
+      await setAlertVolume(alertVolume);
       await _plugin.cancelAll();
-      await _audioChannel.invokeMethod('cancelAllNativeAlarms', {'maxId': 300});
+      await _audioChannel.invokeMethod('cancelAllNativeAlarms', {'maxId': 350});
 
       tz.Location location;
       try {
@@ -798,6 +796,19 @@ class NotificationService {
           }
         }
 
+        // Tahajjud Reminder (custom minutes before Fajr)
+        if (alertTahajjud) {
+          final tahajjudMin = solar.fajrStartMin - tahajjudMinutesBeforeFajr;
+          await scheduleNativeBackgroundAlert(
+            minuteOfDay: tahajjudMin,
+            rawSoundName: 'sehri_start',
+            title: '🌌 Tahajjud Prayer Time',
+            body:
+                '$tahajjudMinutesBeforeFajr mins left before Fajr (${SolarEngine.formatMinutes12h(solar.fajrStartMin)}).',
+          );
+        }
+
+        // Sunnah Fasting evening preparation reminder
         if (isSunnahDay && dayOffset > 0) {
           final prevDate = now.add(Duration(days: dayOffset - 1));
           final prevSolar =
@@ -940,6 +951,9 @@ class TasbihApp extends StatefulWidget {
 }
 
 class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
+  bool _isInitializing = true;
+  bool _showOnboarding = false;
+
   List<DhikrItem> _dhikrList = [];
   int _selectedDhikrIndex = 0;
 
@@ -962,6 +976,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   int _manualTimeOffset = 0;
   int _hijriDayOffset = 0;
 
+  // Audio Alerts, Volume & Tahajjud Settings
+  double _alertVolume = 0.60;
+  bool _alertTahajjud = false;
+  int _tahajjudMinutesBeforeFajr = 45;
   bool _alertSehriStart = true;
   bool _alertSehriWarning = true;
   bool _alertSehriStop = true;
@@ -1113,6 +1131,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
+    final hasSeenIntro = prefs.getBool('has_seen_onboarding_v1') ?? false;
+
     final rawList = prefs.getString('dhikr_list');
     if (rawList != null) {
       try {
@@ -1193,6 +1213,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         (prefs.getInt('manual_time_offset') ?? 0).clamp(-30, 30);
     _hijriDayOffset = (prefs.getInt('hijri_day_offset') ?? 0).clamp(-2, 2);
 
+    _alertVolume = (prefs.getDouble('alert_volume') ?? 0.60).clamp(0.10, 1.0);
+    _alertTahajjud = prefs.getBool('alert_tahajjud') ?? false;
+    _tahajjudMinutesBeforeFajr =
+        (prefs.getInt('tahajjud_minutes_before_fajr') ?? 45).clamp(30, 120);
     _alertSehriStart = prefs.getBool('alert_sehri_start') ?? true;
     _alertSehriWarning = prefs.getBool('alert_sehri_warning') ?? true;
     _alertSehriStop = prefs.getBool('alert_sehri_stop') ?? true;
@@ -1205,9 +1229,22 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await _loadDuasForLanguage(_selectedLangCode);
 
     if (mounted) {
-      setState(() {});
+      setState(() {
+        _showOnboarding = !hasSeenIntro;
+        _isInitializing = false;
+      });
       _refreshLiveStatus(syncWidgetAlso: true);
       _rescheduleNotifications();
+    }
+  }
+
+  Future<void> _completeOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('has_seen_onboarding_v1', true);
+    if (mounted) {
+      setState(() {
+        _showOnboarding = false;
+      });
     }
   }
 
@@ -1235,6 +1272,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await prefs.setInt('manual_time_offset', _manualTimeOffset);
     await prefs.setInt('hijri_day_offset', _hijriDayOffset);
 
+    await prefs.setDouble('alert_volume', _alertVolume);
+    await prefs.setBool('alert_tahajjud', _alertTahajjud);
+    await prefs.setInt(
+        'tahajjud_minutes_before_fajr', _tahajjudMinutesBeforeFajr);
     await prefs.setBool('alert_sehri_start', _alertSehriStart);
     await prefs.setBool('alert_sehri_warning', _alertSehriWarning);
     await prefs.setBool('alert_sehri_stop', _alertSehriStop);
@@ -1281,6 +1322,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       region: kGlobalRegions[_regionIndex],
       manualOffsetMinutes: _manualTimeOffset,
       hijriDayAdjustment: _hijriDayOffset,
+      alertVolume: _alertVolume,
+      alertTahajjud: _alertTahajjud,
+      tahajjudMinutesBeforeFajr: _tahajjudMinutesBeforeFajr,
       alertSehriStart: _alertSehriStart,
       alertSehriWarning: _alertSehriWarning,
       alertSehriStop: _alertSehriStop,
@@ -1307,7 +1351,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       if (nextSession == currentDhikr.target) {
         HapticFeedback.heavyImpact();
         if (_alertTargetChime) {
-          NotificationService.instance.playRawTone('target_chime');
+          NotificationService.instance
+              .playRawTone('target_chime', volume: _alertVolume);
         }
       } else {
         HapticFeedback.lightImpact();
@@ -1411,7 +1456,185 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         ),
         useMaterial3: true,
       ),
-      home: _buildHomeScreen(),
+      home: _isInitializing
+          ? Scaffold(
+              backgroundColor: _bgColor,
+              body: Center(
+                child: CircularProgressIndicator(color: _accentEmerald),
+              ),
+            )
+          : (_showOnboarding ? _buildOnboardingSlider() : _buildHomeScreen()),
+    );
+  }
+
+  // ==========================================================================
+  // ONE-TIME WELCOME & FEATURE GUIDE SLIDER
+  // ==========================================================================
+
+  Widget _buildOnboardingSlider() {
+    final pageController = PageController();
+    int currentPage = 0;
+
+    final List> slides = [
+      {
+        'icon': Icons.touch_app_rounded,
+        'title': 'Smart Tasbih Counter',
+        'subtitle':
+            'Tap anywhere on the screen to count your Dhikr. Use ▲ / ▼ arrows to switch Dhikr, tick your favorites in Manage Dhikr List, and hear a gentle chime when your target completes.',
+      },
+      {
+        'icon': Icons.menu_book_rounded,
+        'title': '115 Duas in 12 Languages',
+        'subtitle':
+            'Read authentic daily Duas in 12 languages. Tap ♥ in the top bar to view your saved favorites, or tap + to add and store your own personal Duas.',
+      },
+      {
+        'icon': Icons.notifications_active_rounded,
+        'title': 'Prayer, Tahajjud & Fasting Alerts',
+        'subtitle':
+            'Automatic background audio alerts for Tahajjud, Sehri, Fajr, Iftar, Sunnah fasting days & forbidden Salah windows—with custom in-app volume and instant stop via Volume or Power keys.',
+      },
+      {
+        'icon': Icons.widgets_rounded,
+        'title': 'Live 4×1 Scenic Home Widget',
+        'subtitle':
+            'Add the 4×1 Tasbih widget to your home screen for Hijri dates, daily Dhikr counts, 8 time-of-day scenic themes, and live MM:SS countdowns during forbidden Salah times.',
+      },
+    ];
+
+    return StatefulBuilder(
+      builder: (ctx, setSlideState) {
+        final bool isLast = currentPage == slides.length - 1;
+        return Scaffold(
+          backgroundColor: _bgColor,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _completeOnboarding,
+                      child: Text(
+                        'Skip',
+                        style: TextStyle(
+                          color: _secondaryText,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: pageController,
+                      itemCount: slides.length,
+                      onPageChanged: (idx) =>
+                          setSlideState(() => currentPage = idx),
+                      itemBuilder: (_, idx) {
+                        final item = slides[idx];
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                color: _accentEmerald.withOpacity(0.14),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  width: 2,
+                                  color: _accentEmerald.withOpacity(0.5),
+                                ),
+                              ),
+                              child: Icon(
+                                item['icon'] as IconData,
+                                size: 46,
+                                color: _accentEmerald,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Text(
+                              item['title'] as String,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w900,
+                                color: _primaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              item['subtitle'] as String,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.55,
+                                color: _secondaryText,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(slides.length, (idx) {
+                      final active = idx == currentPage;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: active ? 24 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: active
+                              ? _accentEmerald
+                              : _secondaryText.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _accentEmerald,
+                        foregroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        if (isLast) {
+                          _completeOnboarding();
+                        } else {
+                          pageController.nextPage(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOut,
+                          );
+                        }
+                      },
+                      child: Text(
+                        isLast ? 'Get Started' : 'Next',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1789,6 +2012,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         );
 
         final int activeAlertCount = [
+          _alertTahajjud,
           _alertSehriStart,
           _alertSehriWarning,
           _alertSehriStop,
@@ -1899,7 +2123,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800)),
                   subtitle: Text(
-                      '$activeAlertCount of 8 Islamic alerts active',
+                      '$activeAlertCount of 9 Islamic alerts active',
                       style: TextStyle(
                           color: _accentEmerald,
                           fontSize: 13,
@@ -2246,14 +2470,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             fontWeight: FontWeight.w600,
                             color: _secondaryText),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(width: 1.5, color: _accentEmerald),
                         ),
                         onPressed: () async {
                           final uri =
-                              Uri.parse('https://www.facebook.com/ahm.79316');
+                              Uri.parse('https://www.facebook.com/Officialahm');
                           await launchUrl(uri,
                               mode: LaunchMode.externalApplication);
                         },
@@ -2277,7 +2501,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // CLEAN AUDIO ALERTS & SUNNAH FASTING NOTIFICATIONS SCREEN
+  // CLEAN AUDIO ALERTS & NOTIFICATIONS SCREEN (9 ALERTS + IN-APP VOLUME)
   // ==========================================================================
 
   Widget _buildAudioAlertsPage() {
@@ -2303,6 +2527,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           required bool isEnabled,
           required ValueChanged<bool> onChanged,
           Color? accentOverride,
+          Widget? extraBottomWidget,
         }) {
           final badgeColor = accentOverride ?? _accentEmerald;
 
@@ -2319,43 +2544,55 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     : _secondaryText.withOpacity(0.22),
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: _primaryText,
-                        ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: _primaryText,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            description,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.4,
+                              color: _secondaryText,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        description,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.4,
-                          color: _secondaryText,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 12),
+                    Switch(
+                      activeColor: badgeColor,
+                      value: isEnabled,
+                      onChanged: onChanged,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Switch(
-                  activeColor: badgeColor,
-                  value: isEnabled,
-                  onChanged: onChanged,
-                ),
+                if (extraBottomWidget != null) ...[
+                  const SizedBox(height: 10),
+                  extraBottomWidget,
+                ],
               ],
             ),
           );
         }
+
+        final tahajjudTimeStr = SolarEngine.formatMinutes12h(
+            solar.fajrStartMin - _tahajjudMinutesBeforeFajr);
 
         return Scaffold(
           backgroundColor: _bgColor,
@@ -2372,6 +2609,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // Active Schedule + In-App Alert Volume Control Card
               Container(
                 padding: const EdgeInsets.all(14),
                 margin: const EdgeInsets.only(bottom: 16),
@@ -2402,46 +2640,136 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         color: _primaryText,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(width: 1.5, color: _accentEmerald),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () async {
-                          await NotificationService.instance
-                              .triggerTest5SecAlarm();
-                          if (ctx.mounted) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(
-                                content: const Text(
-                                    'Background alarm scheduled! Lock screen or exit app — rings in 5 seconds.'),
-                                backgroundColor: _accentEmerald,
-                                duration: const Duration(seconds: 4),
+                    const Divider(height: 22, thickness: 1.5),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.volume_up_rounded,
+                                size: 20, color: _accentEmerald),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Alert Sound Volume',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: _primaryText,
                               ),
-                            );
-                          }
-                        },
-                        icon: Icon(Icons.alarm_on_rounded,
-                            size: 18, color: _accentEmerald),
-                        label: Text(
-                          'Test Background Alarm (5 Seconds)',
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${(_alertVolume * 100).round()}%',
                           style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
                             color: _accentEmerald,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
                           ),
                         ),
+                      ],
+                    ),
+                    Slider(
+                      value: _alertVolume,
+                      min: 0.10,
+                      max: 1.0,
+                      divisions: 9,
+                      activeColor: _accentEmerald,
+                      onChanged: (v) {
+                        setState(() => _alertVolume = v);
+                        setAlertState(() {});
+                      },
+                      onChangeEnd: (v) {
+                        HapticFeedback.selectionClick();
+                        _saveAll();
+                        NotificationService.instance.setAlertVolume(v);
+                        NotificationService.instance
+                            .playRawTone('target_chime', volume: v);
+                      },
+                    ),
+                    Text(
+                      'Pressing Volume or Power buttons stops any active alert immediately.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: _secondaryText,
                       ),
                     ),
                   ],
                 ),
               ),
 
+              // 1. Tahajjud Reminder (with customizable minutes before Fajr)
+              buildCleanAlertCard(
+                title: 'Tahajjud Prayer Reminder',
+                description:
+                    '$_tahajjudMinutesBeforeFajr mins before Fajr ($tahajjudTimeStr) for late-night prayer.',
+                isEnabled: _alertTahajjud,
+                onChanged: (v) => toggleAlert(() => _alertTahajjud = v),
+                extraBottomWidget: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _bgColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        width: 1.2, color: _secondaryText.withOpacity(0.2)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Wake before Fajr:',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _primaryText,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: _tahajjudMinutesBeforeFajr > 30
+                                ? () {
+                                    toggleAlert(() =>
+                                        _tahajjudMinutesBeforeFajr -= 5);
+                                  }
+                                : null,
+                            icon: Icon(Icons.remove_circle_outline_rounded,
+                                size: 22, color: _accentEmerald),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$_tahajjudMinutesBeforeFajr min',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: _accentEmerald,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: _tahajjudMinutesBeforeFajr < 120
+                                ? () {
+                                    toggleAlert(() =>
+                                        _tahajjudMinutesBeforeFajr += 5);
+                                  }
+                                : null,
+                            icon: Icon(Icons.add_circle_outline_rounded,
+                                size: 22, color: _accentEmerald),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 2. Sunnah Fasting Reminders
               buildCleanAlertCard(
                 title: 'Sunnah Fasting Reminders',
                 description:
@@ -2451,6 +2779,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     toggleAlert(() => _alertSunnahFasting = v),
               ),
 
+              // 3. Sehri Start Reminder
               buildCleanAlertCard(
                 title: 'Sehri Start Reminder',
                 description:
@@ -2459,6 +2788,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriStart = v),
               ),
 
+              // 4. Sehri Ending Warning
               buildCleanAlertCard(
                 title: 'Sehri Ending Warning',
                 description:
@@ -2467,6 +2797,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriWarning = v),
               ),
 
+              // 5. Sehri Stop Alert
               buildCleanAlertCard(
                 title: 'Sehri Stop Alert (3m Pause)',
                 description:
@@ -2476,6 +2807,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertSehriStop = v),
               ),
 
+              // 6. Fajr Start / Azan Alert
               buildCleanAlertCard(
                 title: 'Fajr Start / Azan Alert',
                 description:
@@ -2484,6 +2816,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertFajrAzan = v),
               ),
 
+              // 7. Iftar / Sunset Takbir Alert
               buildCleanAlertCard(
                 title: 'Iftar / Sunset Takbir Alert',
                 description:
@@ -2492,6 +2825,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                 onChanged: (v) => toggleAlert(() => _alertIftarTakbir = v),
               ),
 
+              // 8. Forbidden Salah Times
               buildCleanAlertCard(
                 title: 'Forbidden Salah Times (3 Windows)',
                 description:
@@ -2502,6 +2836,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     toggleAlert(() => _alertForbiddenTimes = v),
               ),
 
+              // 9. Tasbih Target Reached Chime
               buildCleanAlertCard(
                 title: 'Tasbih Target Reached Chime',
                 description:
@@ -2523,7 +2858,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 12-LANGUAGE PICKER & DAILY DUAS READER (FAVORITES + CUSTOM DUAS)
+  // 12-LANGUAGE PICKER & DAILY DUAS READER (CIRCULAR ♥ & + TOP BUTTONS)
   // ==========================================================================
 
   void _openLanguagePicker(BuildContext ctx, VoidCallback onChanged) {
@@ -2650,53 +2985,64 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     fontWeight: FontWeight.w900)),
             iconTheme: IconThemeData(color: _primaryText),
             actions: [
-              // Top-Right Favorites Filter Chip (Replaces Language Chip)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: ActionChip(
-                  backgroundColor: showFavoritesOnly
-                      ? const Color(0xFFFB7185)
-                      : _cardColor,
-                  side: BorderSide(
-                    width: 1.5,
+              // Circular Heart (Favorites Filter) Button
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () {
+                  setDuaState(() {
+                    showFavoritesOnly = !showFavoritesOnly;
+                  });
+                },
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
                     color: showFavoritesOnly
                         ? const Color(0xFFFB7185)
-                        : _accentEmerald,
+                        : _cardColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      width: 1.5,
+                      color: showFavoritesOnly
+                          ? const Color(0xFFFB7185)
+                          : _secondaryText.withOpacity(0.3),
+                    ),
                   ),
-                  avatar: Icon(
+                  child: Icon(
                     showFavoritesOnly
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
-                    size: 16,
+                    size: 19,
                     color: showFavoritesOnly
                         ? Colors.white
                         : const Color(0xFFFB7185),
                   ),
-                  label: Text(
-                    'Favorites (${_favoriteDuaUids.length})',
-                    style: TextStyle(
-                      color: showFavoritesOnly ? Colors.white : _primaryText,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Circular Plus (Add Custom Dua) Button
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () =>
+                      _openDuaEditor(ctx, null, () => setDuaState(() {})),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _accentEmerald,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.add_rounded,
+                      size: 22,
+                      color: Colors.black,
                     ),
                   ),
-                  onPressed: () {
-                    setDuaState(() {
-                      showFavoritesOnly = !showFavoritesOnly;
-                    });
-                  },
                 ),
               ),
             ],
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: _accentEmerald,
-            foregroundColor: Colors.black,
-            onPressed: () =>
-                _openDuaEditor(ctx, null, () => setDuaState(() {})),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Dua',
-                style: TextStyle(fontWeight: FontWeight.w800)),
           ),
           body: _duasLoading
               ? Center(
@@ -2786,7 +3132,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                             )
                           : ListView.builder(
                               padding:
-                                  const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                                  const EdgeInsets.fromLTRB(16, 4, 16, 24),
                               itemCount: filteredDuas.length,
                               itemBuilder: (_, idx) {
                                 final dua = filteredDuas[idx];
