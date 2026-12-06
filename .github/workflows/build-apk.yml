@@ -39,23 +39,32 @@ jobs:
                           print(f"Sanitized: {repr(fname)} -> {clean}")
           '
 
-      - name: Prepare Padded App Icon (Compact 0.40 Scale Launcher Icon)
+      - name: Prepare Compact Padded App Icon (0.36 Scale) & Enforce pubspec.yaml Path
         run: |
+          pip install pillow || true
           python3 -c '
           from PIL import Image
-          import os
+          import os, re
+
           src = "assets/icon/app_icon.png"
           dst = "assets/icon/app_icon_padded.png"
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               w, h = img.size
-              scale = 0.40
+              scale = 0.36
               nw, nh = int(w * scale), int(h * scale)
               resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
               canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
               canvas.paste(resized, ((w - nw) // 2, (h - nh) // 2), resized)
               canvas.save(dst)
-          ' || cp assets/icon/app_icon.png assets/icon/app_icon_padded.png
+
+          if os.path.exists("pubspec.yaml") and os.path.exists(dst):
+              with open("pubspec.yaml", "r") as f:
+                  pub = f.read()
+              pub = pub.replace("assets/icon/app_icon.png", "assets/icon/app_icon_padded.png")
+              with open("pubspec.yaml", "w") as f:
+                  f.write(pub)
+          '
 
       - name: Generate Android Platform Files, Native Alarm Engine & 4x1 Live-Countdown Scenic Widget
         run: |
@@ -63,7 +72,7 @@ jobs:
 
           mkdir -p android/app/src/main/kotlin/com/ahm/tasbih
 
-          # 1. MainActivity.kt: Native MediaPlayer (with App Volume) + Native AlarmManager Scheduler
+          # 1. MainActivity.kt: Native MediaPlayer (with App Volume) + Silent-StatusBar Exact Alarm Scheduler
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/MainActivity.kt
           package com.ahm.tasbih
 
@@ -135,6 +144,7 @@ jobs:
                   return super.onKeyDown(keyCode, event)
               }
 
+              // Uses setExactAndAllowWhileIdle so no permanent clock icon appears in the status bar
               private fun scheduleNativeAlarm(
                   id: Int,
                   triggerMillis: Long,
@@ -158,16 +168,8 @@ jobs:
                           intent,
                           PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                       )
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                          val showIntent = Intent(this, MainActivity::class.java)
-                          val showPi = PendingIntent.getActivity(
-                              this,
-                              id,
-                              showIntent,
-                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                          )
-                          val clockInfo = AlarmManager.AlarmClockInfo(triggerMillis, showPi)
-                          alarmManager.setAlarmClock(clockInfo, pendingIntent)
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                          alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
                       } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                           alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
                       } else {
@@ -362,7 +364,6 @@ jobs:
                       wakeLock.acquire(15_000L)
                   } catch (_: Exception) {}
 
-                  // 1. Play res/raw MP3 directly via Native MediaPlayer scaled by user's in-app volume
                   try {
                       stopActiveAlarmSound(appCtx)
                       val resId = appCtx.resources.getIdentifier(rawName, "raw", appCtx.packageName)
@@ -402,7 +403,6 @@ jobs:
                       e.printStackTrace()
                   }
 
-                  // 2. Show heads-up notification with tap-to-open & Stop Sound action
                   try {
                       val channelId = "tasbih_native_alarm_channel_v1"
                       val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -483,7 +483,7 @@ jobs:
           </shape>
           EOF
 
-          # RelativeLayout 4x1 Widget: 4-corner alignment + Dead-Center 2-Line Status & Live MM:SS Chronometer
+          # RelativeLayout 4x1 Widget
           cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget_layout.xml
           <?xml version="1.0" encoding="utf-8"?>
           <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -508,7 +508,6 @@ jobs:
                   android:paddingTop="5dp"
                   android:paddingBottom="5dp">
 
-                  <!-- Top-Left Corner: Sunrise Icon + Time -->
                   <TextView
                       android:id="@+id/tv_sunrise_time"
                       android:layout_width="wrap_content"
@@ -525,7 +524,6 @@ jobs:
                       android:textSize="9.5sp"
                       android:textStyle="bold" />
 
-                  <!-- Top-Right Corner: Sunset Icon + Time -->
                   <TextView
                       android:id="@+id/tv_sunset_time"
                       android:layout_width="wrap_content"
@@ -542,7 +540,6 @@ jobs:
                       android:textSize="9.5sp"
                       android:textStyle="bold" />
 
-                  <!-- Dead-Center Container: Top Line Status Label + Bottom Line Live MM:SS Timer -->
                   <LinearLayout
                       android:id="@+id/center_status_box"
                       android:layout_width="wrap_content"
@@ -584,7 +581,6 @@ jobs:
                           android:visibility="gone" />
                   </LinearLayout>
 
-                  <!-- Bottom-Left Corner: Tasbih Icon + Today Count -->
                   <TextView
                       android:id="@+id/tv_today_count"
                       android:layout_width="wrap_content"
@@ -601,7 +597,6 @@ jobs:
                       android:textSize="13sp"
                       android:textStyle="bold" />
 
-                  <!-- Bottom-Right Corner: 2-Line Hijri Date (Year on top, Day+Month at bottom) -->
                   <LinearLayout
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
@@ -643,7 +638,6 @@ jobs:
           </RelativeLayout>
           EOF
 
-          # Strict 4x1 AppWidget Provider Metadata
           cat << 'EOF' > android/app/src/main/res/xml/tasbih_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
@@ -657,7 +651,6 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
 
-          # Autonomous Native Kotlin Widget Provider
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihWidgetProvider.kt
           package com.ahm.tasbih
 
@@ -1082,7 +1075,6 @@ jobs:
           if app is not None:
               app.set(ns + "label", "Tasbih")
 
-              # Native Background Audio Alarm Receiver
               alarm_rcv = ET.SubElement(app, "receiver")
               alarm_rcv.set(ns + "name", "com.ahm.tasbih.TasbihAlarmReceiver")
               alarm_rcv.set(ns + "exported", "true")
@@ -1094,7 +1086,6 @@ jobs:
                   a = ET.SubElement(alarm_if, "action")
                   a.set(ns + "name", act)
 
-              # Flutter Local Notifications Receivers
               fln_rcv = ET.SubElement(app, "receiver")
               fln_rcv.set(ns + "name", "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver")
               fln_rcv.set(ns + "exported", "false")
@@ -1110,7 +1101,6 @@ jobs:
                   a = ET.SubElement(fln_boot_if, "action")
                   a.set(ns + "name", act)
 
-              # Home Screen Widget Receiver
               receiver = ET.SubElement(app, "receiver")
               receiver.set(ns + "name", "com.ahm.tasbih.TasbihWidgetProvider")
               receiver.set(ns + "exported", "true")
@@ -1157,7 +1147,6 @@ jobs:
 
       - name: Get Dependencies & Generate Custom App Icon
         run: |
-          pip install pillow || true
           flutter pub get
           dart run flutter_launcher_icons
 
