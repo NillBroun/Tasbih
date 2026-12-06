@@ -51,31 +51,64 @@ const List<LanguageOption> kSupportedLanguages = [
 ];
 
 class DuaItem {
-  final int id;
+  final String uid;
+  final int displayNumber;
   final String category;
   final String title;
   final String arabic;
   final String translation;
   final String reference;
+  final bool isCustom;
 
   const DuaItem({
-    required this.id,
+    required this.uid,
+    required this.displayNumber,
     required this.category,
     required this.title,
     required this.arabic,
     required this.translation,
     required this.reference,
+    this.isCustom = false,
   });
 
-  factory DuaItem.fromJson(Map<String, dynamic> json) => DuaItem(
-        id: (json['id'] is int)
-            ? json['id']
-            : int.tryParse(json['id'].toString()) ?? 0,
-        category: json['category']?.toString() ?? 'General',
+  factory DuaItem.fromJson(Map<String, dynamic> json) {
+    final int numId = (json['id'] is int)
+        ? json['id']
+        : int.tryParse(json['id'].toString()) ?? 0;
+    return DuaItem(
+      uid: 'builtin_$numId',
+      displayNumber: numId,
+      category: json['category']?.toString() ?? 'General',
+      title: json['title']?.toString() ?? '',
+      arabic: json['arabic']?.toString() ?? '',
+      translation: json['translation']?.toString() ?? '',
+      reference: json['reference']?.toString() ?? '',
+      isCustom: false,
+    );
+  }
+
+  Map<String, dynamic> toCustomJson() => {
+        'uid': uid,
+        'displayNumber': displayNumber,
+        'category': category,
+        'title': title,
+        'arabic': arabic,
+        'translation': translation,
+        'reference': reference,
+      };
+
+  factory DuaItem.fromCustomJson(Map<String, dynamic> json) => DuaItem(
+        uid: json['uid']?.toString() ??
+            'custom_${DateTime.now().millisecondsSinceEpoch}',
+        displayNumber: (json['displayNumber'] is int)
+            ? json['displayNumber']
+            : int.tryParse(json['displayNumber'].toString()) ?? 116,
+        category: json['category']?.toString() ?? 'My Duas',
         title: json['title']?.toString() ?? '',
         arabic: json['arabic']?.toString() ?? '',
         translation: json['translation']?.toString() ?? '',
-        reference: json['reference']?.toString() ?? '',
+        reference: json['reference']?.toString() ?? 'Personal Dua',
+        isCustom: true,
       );
 }
 
@@ -85,6 +118,7 @@ class DhikrItem {
   final String arabic;
   final String meaning;
   final int target;
+  final bool isEnabledOnHome;
 
   const DhikrItem({
     required this.id,
@@ -92,7 +126,26 @@ class DhikrItem {
     required this.arabic,
     required this.meaning,
     required this.target,
+    this.isEnabledOnHome = true,
   });
+
+  DhikrItem copyWith({
+    String? id,
+    String? title,
+    String? arabic,
+    String? meaning,
+    int? target,
+    bool? isEnabledOnHome,
+  }) {
+    return DhikrItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      arabic: arabic ?? this.arabic,
+      meaning: meaning ?? this.meaning,
+      target: target ?? this.target,
+      isEnabledOnHome: isEnabledOnHome ?? this.isEnabledOnHome,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -100,6 +153,7 @@ class DhikrItem {
         'arabic': arabic,
         'meaning': meaning,
         'target': target,
+        'isEnabledOnHome': isEnabledOnHome,
       };
 
   factory DhikrItem.fromJson(Map<String, dynamic> json) => DhikrItem(
@@ -111,6 +165,9 @@ class DhikrItem {
         target: (json['target'] is int)
             ? json['target']
             : int.tryParse(json['target'].toString()) ?? 33,
+        isEnabledOnHome: json['isEnabledOnHome'] is bool
+            ? json['isEnabledOnHome']
+            : true,
       );
 }
 
@@ -618,7 +675,7 @@ class SolarEngine {
 }
 
 // ============================================================================
-// 3. NATIVE AUDIO CHANNEL & NOTIFICATION SERVICE
+// 3. NATIVE AUDIO & BACKGROUND ALARM ENGINE (WORKS EVEN WHEN APP IS CLOSED)
 // ============================================================================
 
 class NotificationService {
@@ -654,6 +711,22 @@ class NotificationService {
     } catch (_) {}
   }
 
+  Future<void> triggerTest5SecAlarm() async {
+    try {
+      await init();
+      final triggerMillis = DateTime.now()
+          .add(const Duration(seconds: 5))
+          .millisecondsSinceEpoch;
+      await _audioChannel.invokeMethod('scheduleNativeAlarm', {
+        'id': 999,
+        'triggerMillis': triggerMillis,
+        'rawName': 'urgent_alert',
+        'title': '🔔 Tasbih Test Alert',
+        'body': 'Background audio alert is working properly on your device!',
+      });
+    } catch (_) {}
+  }
+
   Future<void> rescheduleAll({
     required RegionInfo region,
     required int manualOffsetMinutes,
@@ -669,6 +742,7 @@ class NotificationService {
     try {
       await init();
       await _plugin.cancelAll();
+      await _audioChannel.invokeMethod('cancelAllNativeAlarms', {'maxId': 300});
 
       tz.Location location;
       try {
@@ -693,46 +767,34 @@ class NotificationService {
         final bool isSunnahDay =
             alertSunnahFasting && sunnahReason != null;
 
-        Future<void> scheduleWithCustomTone({
+        Future<void> scheduleNativeBackgroundAlert({
           required int minuteOfDay,
-          required String channelId,
-          required String channelName,
           required String rawSoundName,
           required String title,
           required String body,
+          DateTime? customBaseDate,
         }) async {
+          final base = customBaseDate ?? targetDate;
           final int h = (minuteOfDay ~/ 60).clamp(0, 23);
           final int m = (minuteOfDay % 60).clamp(0, 59);
           final scheduled = tz.TZDateTime(
             location,
-            targetDate.year,
-            targetDate.month,
-            targetDate.day,
+            base.year,
+            base.month,
+            base.day,
             h,
             m,
           );
 
           if (scheduled.isAfter(now)) {
-            final androidDetails = AndroidNotificationDetails(
-              channelId,
-              channelName,
-              channelDescription: 'Islamic audio alert',
-              importance: Importance.max,
-              priority: Priority.high,
-              sound: RawResourceAndroidNotificationSound(rawSoundName),
-              playSound: true,
-              enableVibration: true,
-            );
-            await _plugin.zonedSchedule(
-              idCounter++,
-              title,
-              body,
-              scheduled,
-              NotificationDetails(android: androidDetails),
-              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-              uiLocalNotificationDateInterpretation:
-                  UILocalNotificationDateInterpretation.absoluteTime,
-            );
+            final int alarmId = idCounter++;
+            await _audioChannel.invokeMethod('scheduleNativeAlarm', {
+              'id': alarmId,
+              'triggerMillis': scheduled.millisecondsSinceEpoch,
+              'rawName': rawSoundName,
+              'title': title,
+              'body': body,
+            });
           }
         }
 
@@ -740,43 +802,19 @@ class NotificationService {
           final prevDate = now.add(Duration(days: dayOffset - 1));
           final prevSolar =
               SolarEngine.calculate(prevDate, region, manualOffsetMinutes);
-          final prepMin = prevSolar.sunsetMin + 25;
-          final prepScheduled = tz.TZDateTime(
-            location,
-            prevDate.year,
-            prevDate.month,
-            prevDate.day,
-            (prepMin ~/ 60).clamp(0, 23),
-            (prepMin % 60).clamp(0, 59),
+          await scheduleNativeBackgroundAlert(
+            minuteOfDay: prevSolar.sunsetMin + 25,
+            rawSoundName: 'sehri_start',
+            title: '🌙 Sunnah Fast Tomorrow: $sunnahReason',
+            body:
+                'Prepare for Sehri tonight. Sehri ends at ${SolarEngine.formatMinutes12h(solar.sehriEndMin)}.',
+            customBaseDate: prevDate,
           );
-          if (prepScheduled.isAfter(now)) {
-            const prepDetails = AndroidNotificationDetails(
-              'tasbih_ch_sunnah_prep_v1',
-              'Sunnah Fasting Preparation',
-              channelDescription: 'Evening reminder before Sunnah fasting days',
-              importance: Importance.high,
-              priority: Priority.high,
-              sound: RawResourceAndroidNotificationSound('sehri_start'),
-              playSound: true,
-            );
-            await _plugin.zonedSchedule(
-              idCounter++,
-              '🌙 Sunnah Fast Tomorrow: $sunnahReason',
-              'Prepare for Sehri tonight. Sehri ends at ${SolarEngine.formatMinutes12h(solar.sehriEndMin)}.',
-              prepScheduled,
-              const NotificationDetails(android: prepDetails),
-              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-              uiLocalNotificationDateInterpretation:
-                  UILocalNotificationDateInterpretation.absoluteTime,
-            );
-          }
         }
 
         if (alertSehriStart || isSunnahDay) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sehriEndMin - 60,
-            channelId: 'tasbih_ch_sehri_start_v2',
-            channelName: 'Sehri Start Alert',
             rawSoundName: 'sehri_start',
             title: isSunnahDay
                 ? '🥣 Sehri for $sunnahReason'
@@ -787,10 +825,8 @@ class NotificationService {
         }
 
         if (alertSehriWarning || isSunnahDay) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sehriEndMin - 20,
-            channelId: 'tasbih_ch_sehri_warn_v2',
-            channelName: 'Sehri 20m Warning',
             rawSoundName: 'sehri_warning',
             title: '⏳ 20 Minutes Left for Sehri',
             body:
@@ -799,10 +835,8 @@ class NotificationService {
         }
 
         if (alertSehriStop || isSunnahDay) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sehriEndMin,
-            channelId: 'tasbih_ch_sehri_stop_v2',
-            channelName: 'Sehri Stop Alert',
             rawSoundName: 'urgent_alert',
             title: '🛑 Sehri Time Ended — Stop Eating',
             body:
@@ -811,10 +845,8 @@ class NotificationService {
         }
 
         if (alertFajrAzan) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.fajrStartMin,
-            channelId: 'tasbih_ch_fajr_azan_v2',
-            channelName: 'Fajr Azan Alert',
             rawSoundName: 'fajr_azan',
             title: '🕌 Fajr Time Started',
             body:
@@ -823,10 +855,8 @@ class NotificationService {
         }
 
         if (alertIftarTakbir || isSunnahDay) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sunsetMin,
-            channelId: 'tasbih_ch_iftar_takbir_v2',
-            channelName: 'Iftar Takbir Alert',
             rawSoundName: 'iftar_takbir',
             title: isSunnahDay
                 ? '🍽️ Iftar Time ($sunnahReason)'
@@ -837,26 +867,20 @@ class NotificationService {
         }
 
         if (alertForbiddenTimes) {
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sunriseMin,
-            channelId: 'tasbih_ch_forbidden_v2',
-            channelName: 'Forbidden Salah Times Alert',
             rawSoundName: 'urgent_alert',
             title: '⛔ Forbidden Time: Sunrise',
             body: 'Avoid voluntary Salah for 15 minutes during sunrise.',
           );
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.zawwalStartMin,
-            channelId: 'tasbih_ch_forbidden_v2',
-            channelName: 'Forbidden Salah Times Alert',
             rawSoundName: 'urgent_alert',
             title: '⛔ Forbidden Time: Zawwal (Midday)',
             body: 'Solar zenith window (~16 mins). Pause Salah until Dhuhr.',
           );
-          await scheduleWithCustomTone(
+          await scheduleNativeBackgroundAlert(
             minuteOfDay: solar.sunsetMin - 15,
-            channelId: 'tasbih_ch_forbidden_v2',
-            channelName: 'Forbidden Salah Times Alert',
             rawSoundName: 'urgent_alert',
             title: '⛔ Forbidden Time: Sunset',
             body: 'Avoid Salah during the last 15 minutes before sunset.',
@@ -928,6 +952,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   String _selectedLangCode = 'en';
   List<DuaItem> _loadedDuas = [];
+  List<DuaItem> _customDuas = [];
+  Set<String> _favoriteDuaUids = {};
   bool _duasLoading = false;
 
   AppThemeMode _themeMode = AppThemeMode.dark;
@@ -956,6 +982,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'سُبْحَانَ اللَّهِ',
       meaning: 'Glory be to Allah',
       target: 33,
+      isEnabledOnHome: true,
     ),
     DhikrItem(
       id: '2',
@@ -963,6 +990,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'ٱلْحَمْدُ لِلَّٰهِ',
       meaning: 'Praise be to Allah',
       target: 33,
+      isEnabledOnHome: true,
     ),
     DhikrItem(
       id: '3',
@@ -970,6 +998,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'اللَّهُ أَكْبَرُ',
       meaning: 'Allah is the Greatest',
       target: 34,
+      isEnabledOnHome: true,
     ),
     DhikrItem(
       id: '4',
@@ -977,6 +1006,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'أَسْتَغْفِرُ اللَّهَ',
       meaning: 'I seek forgiveness from Allah',
       target: 100,
+      isEnabledOnHome: true,
     ),
     DhikrItem(
       id: '5',
@@ -984,6 +1014,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'لَا إِلَٰهَ إِلَّا اللَّهُ',
       meaning: 'There is no deity worthy of worship except Allah',
       target: 100,
+      isEnabledOnHome: true,
     ),
     DhikrItem(
       id: '6',
@@ -991,8 +1022,16 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       arabic: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
       meaning: 'Glory and praise be to Allah',
       target: 100,
+      isEnabledOnHome: true,
     ),
   ];
+
+  List<DhikrItem> get _activeHomeDhikrs {
+    final enabled = _dhikrList.where((d) => d.isEnabledOnHome).toList();
+    return enabled.isNotEmpty ? enabled : _dhikrList;
+  }
+
+  List<DuaItem> get _allCombinedDuas => [..._customDuas, ..._loadedDuas];
 
   @override
   void initState() {
@@ -1008,7 +1047,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     );
     _loadData();
 
-    // Update UI every 1 second so live MM:SS countdown ticks smoothly in the app
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _refreshLiveStatus(syncWidgetAlso: false);
     });
@@ -1084,9 +1122,12 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         }
       } catch (_) {}
     }
+    if (!_dhikrList.any((d) => d.isEnabledOnHome) && _dhikrList.isNotEmpty) {
+      _dhikrList[0] = _dhikrList[0].copyWith(isEnabledOnHome: true);
+    }
 
     _selectedDhikrIndex = (prefs.getInt('selected_dhikr_index') ?? 0)
-        .clamp(0, _dhikrList.length - 1);
+        .clamp(0, _activeHomeDhikrs.length - 1);
 
     _lastActiveDate = prefs.getString('last_active_date') ?? _todayKey();
 
@@ -1114,12 +1155,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         _dhikrLifetimeCounts =
             m.map((k, v) => MapEntry(k, (v as num).toInt()));
       } catch (_) {}
-    } else {
-      final legacyLifetime = prefs.getInt('lifetime_count') ?? 0;
-      if (legacyLifetime > 0 && _dhikrList.isNotEmpty) {
-        _dhikrLifetimeCounts[_dhikrList[_selectedDhikrIndex].id] =
-            legacyLifetime;
-      }
     }
 
     final rawHistory = prefs.getString('weekly_history');
@@ -1128,6 +1163,20 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         final Map<String, dynamic> map = jsonDecode(rawHistory);
         _weeklyHistory = map.map((k, v) => MapEntry(k, (v as num).toInt()));
       } catch (_) {}
+    }
+
+    final rawCustomDuas = prefs.getString('custom_duas_list');
+    if (rawCustomDuas != null) {
+      try {
+        final decoded = jsonDecode(rawCustomDuas) as List;
+        _customDuas =
+            decoded.map((e) => DuaItem.fromCustomJson(e)).toList();
+      } catch (_) {}
+    }
+
+    final savedFavs = prefs.getStringList('favorite_dua_uids');
+    if (savedFavs != null) {
+      _favoriteDuaUids = savedFavs.toSet();
     }
 
     _ensureDateRollover();
@@ -1174,6 +1223,10 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
     await prefs.setString(
         'dhikr_lifetime_map', jsonEncode(_dhikrLifetimeCounts));
     await prefs.setString('weekly_history', jsonEncode(_weeklyHistory));
+
+    await prefs.setString('custom_duas_list',
+        jsonEncode(_customDuas.map((e) => e.toCustomJson()).toList()));
+    await prefs.setStringList('favorite_dua_uids', _favoriteDuaUids.toList());
 
     await prefs.setString('selected_lang_code', _selectedLangCode);
     await prefs.setInt('theme_mode', _themeMode.index);
@@ -1240,7 +1293,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   void _incrementCounter() {
     _ensureDateRollover();
-    final currentDhikr = _dhikrList[_selectedDhikrIndex];
+    final visibleList = _activeHomeDhikrs;
+    final safeIdx = _selectedDhikrIndex.clamp(0, visibleList.length - 1);
+    final currentDhikr = visibleList[safeIdx];
     final String dId = currentDhikr.id;
 
     setState(() {
@@ -1276,7 +1331,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   void _resetCurrentSession() {
     HapticFeedback.mediumImpact();
-    final dId = _dhikrList[_selectedDhikrIndex].id;
+    final visibleList = _activeHomeDhikrs;
+    final safeIdx = _selectedDhikrIndex.clamp(0, visibleList.length - 1);
+    final dId = visibleList[safeIdx].id;
     setState(() {
       _dhikrSessionCounts[dId] = 0;
     });
@@ -1285,7 +1342,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   void _resetCurrentDhikrLifetime() {
     HapticFeedback.heavyImpact();
-    final dId = _dhikrList[_selectedDhikrIndex].id;
+    final visibleList = _activeHomeDhikrs;
+    final safeIdx = _selectedDhikrIndex.clamp(0, visibleList.length - 1);
+    final dId = visibleList[safeIdx].id;
     setState(() {
       _dhikrLifetimeCounts[dId] = 0;
     });
@@ -1294,9 +1353,11 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   void _switchDhikr(int delta) {
     HapticFeedback.selectionClick();
+    final visibleList = _activeHomeDhikrs;
     setState(() {
       _selectedDhikrIndex =
-          (_selectedDhikrIndex + delta + _dhikrList.length) % _dhikrList.length;
+          (_selectedDhikrIndex + delta + visibleList.length) %
+              visibleList.length;
     });
     _saveAll();
   }
@@ -1360,7 +1421,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
   Widget _buildHomeScreen() {
     _ensureDateRollover();
-    final currentDhikr = _dhikrList[_selectedDhikrIndex];
+    final visibleList = _activeHomeDhikrs;
+    final int safeIdx = _selectedDhikrIndex.clamp(0, visibleList.length - 1);
+    final currentDhikr = visibleList[safeIdx];
     final String dId = currentDhikr.id;
     final int currentSession = _dhikrSessionCounts[dId] ?? 0;
     final int currentDhikrToday = _dhikrTodayCounts[dId] ?? 0;
@@ -1542,7 +1605,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               ),
                             ),
                             Text(
-                              '${_selectedDhikrIndex + 1}/${_dhikrList.length}',
+                              '${safeIdx + 1}/${visibleList.length}',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
@@ -1736,6 +1799,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           _alertSunnahFasting,
         ].where((b) => b).length;
 
+        final int activeHomeDhikrCount = _activeHomeDhikrs.length;
+
         void updateSetting(VoidCallback fn) {
           setState(fn);
           setModalState(() {});
@@ -1767,7 +1832,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           horizontal: 16, vertical: 6),
                       leading: Icon(Icons.menu_book_rounded,
                           color: _accentEmerald, size: 28),
-                      title: Text('Daily Duas (115)',
+                      title: Text('Daily Duas (${_allCombinedDuas.length})',
                           style: TextStyle(
                               color: _primaryText,
                               fontSize: 16.5,
@@ -1780,13 +1845,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                               fontWeight: FontWeight.w600)),
                       trailing: Icon(Icons.chevron_right_rounded,
                           color: _primaryText, size: 26),
-                      onTap: () {
-                        Navigator.push(
+                      onTap: () async {
+                        await Navigator.push(
                           ctx,
                           MaterialPageRoute(
                             builder: (_) => _buildDailyDuasPage(),
                           ),
                         );
+                        setModalState(() {});
                       },
                     ),
                     Divider(
@@ -1861,12 +1927,14 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   leading: Icon(Icons.format_list_bulleted_rounded,
                       color: _accentEmerald, size: 26),
-                  title: Text('Manage Dhikr List (${_dhikrList.length})',
+                  title: Text(
+                      'Manage Dhikr List ($activeHomeDhikrCount/${_dhikrList.length} active)',
                       style: TextStyle(
                           color: _primaryText,
                           fontSize: 16,
                           fontWeight: FontWeight.w800)),
-                  subtitle: Text('Add, edit, or delete custom Dhikr items',
+                  subtitle: Text(
+                      'Tick Dhikr items to show on Home, or add custom ones',
                       style: TextStyle(
                           color: _secondaryText,
                           fontSize: 13,
@@ -2334,6 +2402,42 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         color: _primaryText,
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(width: 1.5, color: _accentEmerald),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () async {
+                          await NotificationService.instance
+                              .triggerTest5SecAlarm();
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: const Text(
+                                    'Background alarm scheduled! Lock screen or exit app — rings in 5 seconds.'),
+                                backgroundColor: _accentEmerald,
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(Icons.alarm_on_rounded,
+                            size: 18, color: _accentEmerald),
+                        label: Text(
+                          'Test Background Alarm (5 Seconds)',
+                          style: TextStyle(
+                            color: _accentEmerald,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2419,7 +2523,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 12-LANGUAGE PICKER & DAILY DUAS READER
+  // 12-LANGUAGE PICKER & DAILY DUAS READER (FAVORITES + CUSTOM DUAS)
   // ==========================================================================
 
   void _openLanguagePicker(BuildContext ctx, VoidCallback onChanged) {
@@ -2501,6 +2605,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   Widget _buildDailyDuasPage() {
     String selectedCategory = 'All';
     String searchQuery = '';
+    bool showFavoritesOnly = false;
 
     return StatefulBuilder(
       builder: (ctx, setDuaState) {
@@ -2509,15 +2614,20 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           orElse: () => kSupportedLanguages[1],
         );
 
+        final combinedDuas = _allCombinedDuas;
         final List<String> categories = [
           'All',
+          if (_customDuas.isNotEmpty) 'My Duas',
           ...{for (final d in _loadedDuas) d.category}
         ];
         if (!categories.contains(selectedCategory)) {
           selectedCategory = 'All';
         }
 
-        final filteredDuas = _loadedDuas.where((d) {
+        final filteredDuas = combinedDuas.where((d) {
+          if (showFavoritesOnly && !_favoriteDuaUids.contains(d.uid)) {
+            return false;
+          }
           final matchesCat =
               selectedCategory == 'All' || d.category == selectedCategory;
           final q = searchQuery.toLowerCase();
@@ -2540,29 +2650,53 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     fontWeight: FontWeight.w900)),
             iconTheme: IconThemeData(color: _primaryText),
             actions: [
+              // Top-Right Favorites Filter Chip (Replaces Language Chip)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: ActionChip(
-                  backgroundColor: _cardColor,
-                  side: BorderSide(width: 1.5, color: _accentEmerald),
-                  avatar: Icon(Icons.translate_rounded,
-                      size: 16, color: _accentEmerald),
+                  backgroundColor: showFavoritesOnly
+                      ? const Color(0xFFFB7185)
+                      : _cardColor,
+                  side: BorderSide(
+                    width: 1.5,
+                    color: showFavoritesOnly
+                        ? const Color(0xFFFB7185)
+                        : _accentEmerald,
+                  ),
+                  avatar: Icon(
+                    showFavoritesOnly
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    size: 16,
+                    color: showFavoritesOnly
+                        ? Colors.white
+                        : const Color(0xFFFB7185),
+                  ),
                   label: Text(
-                    activeLang.nativeName,
+                    'Favorites (${_favoriteDuaUids.length})',
                     style: TextStyle(
-                      color: _accentEmerald,
+                      color: showFavoritesOnly ? Colors.white : _primaryText,
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: 12.5,
                     ),
                   ),
-                  onPressed: () => _openLanguagePicker(ctx, () {
+                  onPressed: () {
                     setDuaState(() {
-                      selectedCategory = 'All';
+                      showFavoritesOnly = !showFavoritesOnly;
                     });
-                  }),
+                  },
                 ),
               ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            backgroundColor: _accentEmerald,
+            foregroundColor: Colors.black,
+            onPressed: () =>
+                _openDuaEditor(ctx, null, () => setDuaState(() {})),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add Dua',
+                style: TextStyle(fontWeight: FontWeight.w800)),
           ),
           body: _duasLoading
               ? Center(
@@ -2576,7 +2710,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         style: TextStyle(
                             color: _primaryText, fontWeight: FontWeight.w600),
                         decoration: InputDecoration(
-                          hintText: 'Search 115 Duas...',
+                          hintText:
+                              'Search ${combinedDuas.length} Duas...',
                           hintStyle: TextStyle(
                               color: _secondaryText,
                               fontWeight: FontWeight.w600),
@@ -2635,148 +2770,366 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 10),
                     Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: filteredDuas.length,
-                        itemBuilder: (_, idx) {
-                          final dua = filteredDuas[idx];
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: _cardColor,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                width: 1.5,
-                                color: _secondaryText.withOpacity(0.22),
+                      child: filteredDuas.isEmpty
+                          ? Center(
+                              child: Text(
+                                showFavoritesOnly
+                                    ? 'No favorite Duas yet. Tap ♥ on any Dua to save it here.'
+                                    : 'No matching Duas found.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _secondaryText,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                               ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: activeLang.isRtl
-                                  ? CrossAxisAlignment.end
-                                  : CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: _accentEmerald.withOpacity(0.14),
-                                        borderRadius: BorderRadius.circular(10),
+                            )
+                          : ListView.builder(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              itemCount: filteredDuas.length,
+                              itemBuilder: (_, idx) {
+                                final dua = filteredDuas[idx];
+                                final isFav =
+                                    _favoriteDuaUids.contains(dua.uid);
+                                final bool rtlCard =
+                                    !dua.isCustom && activeLang.isRtl;
+
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: _cardColor,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      width: 1.5,
+                                      color: isFav
+                                          ? const Color(0xFFFB7185)
+                                              .withOpacity(0.45)
+                                          : _secondaryText.withOpacity(0.22),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: rtlCard
+                                        ? CrossAxisAlignment.end
+                                        : CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: _accentEmerald
+                                                  .withOpacity(0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              dua.isCustom
+                                                  ? '★ ${dua.category}'
+                                                  : '#${dua.displayNumber} • ${dua.category}',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: _accentEmerald,
+                                              ),
+                                            ),
+                                          ),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (dua.isCustom) ...[
+                                                IconButton(
+                                                  tooltip: 'Edit Dua',
+                                                  icon: Icon(
+                                                      Icons.edit_rounded,
+                                                      size: 19,
+                                                      color: _secondaryText),
+                                                  onPressed: () =>
+                                                      _openDuaEditor(
+                                                          ctx,
+                                                          dua,
+                                                          () => setDuaState(
+                                                              () {})),
+                                                ),
+                                                IconButton(
+                                                  tooltip: 'Delete Dua',
+                                                  icon: const Icon(
+                                                      Icons
+                                                          .delete_outline_rounded,
+                                                      size: 19,
+                                                      color:
+                                                          Color(0xFFFB7185)),
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      _customDuas.removeWhere(
+                                                          (c) =>
+                                                              c.uid == dua.uid);
+                                                      _favoriteDuaUids
+                                                          .remove(dua.uid);
+                                                    });
+                                                    _saveAll();
+                                                    setDuaState(() {});
+                                                  },
+                                                ),
+                                              ],
+                                              IconButton(
+                                                tooltip: 'Favorite',
+                                                icon: Icon(
+                                                  isFav
+                                                      ? Icons.favorite_rounded
+                                                      : Icons
+                                                          .favorite_border_rounded,
+                                                  size: 20,
+                                                  color: isFav
+                                                      ? const Color(0xFFFB7185)
+                                                      : _secondaryText,
+                                                ),
+                                                onPressed: () {
+                                                  setState(() {
+                                                    if (isFav) {
+                                                      _favoriteDuaUids
+                                                          .remove(dua.uid);
+                                                    } else {
+                                                      _favoriteDuaUids
+                                                          .add(dua.uid);
+                                                    }
+                                                  });
+                                                  _saveAll();
+                                                  setDuaState(() {});
+                                                },
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Copy Dua',
+                                                icon: Icon(Icons.copy_rounded,
+                                                    size: 19,
+                                                    color: _secondaryText),
+                                                onPressed: () {
+                                                  Clipboard.setData(ClipboardData(
+                                                      text:
+                                                          '${dua.title}\n${dua.arabic}\n${dua.translation} (${dua.reference})'));
+                                                  ScaffoldMessenger.of(ctx)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                      content: const Text(
+                                                          'Dua copied to clipboard'),
+                                                      backgroundColor:
+                                                          _accentEmerald,
+                                                      duration: const Duration(
+                                                          seconds: 1),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        '#${dua.id} • ${dua.category}',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: _accentEmerald,
+                                      const SizedBox(height: 6),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: Text(
+                                          dua.title,
+                                          textDirection: rtlCard
+                                              ? TextDirection.rtl
+                                              : TextDirection.ltr,
+                                          style: TextStyle(
+                                            fontSize: 16 * _fontScale,
+                                            fontWeight: FontWeight.w800,
+                                            color: _primaryText,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Copy Dua',
-                                      icon: Icon(Icons.copy_rounded,
-                                          size: 19, color: _secondaryText),
-                                      onPressed: () {
-                                        Clipboard.setData(ClipboardData(
-                                            text:
-                                                '${dua.title}\n${dua.arabic}\n${dua.translation} (${dua.reference})'));
-                                        ScaffoldMessenger.of(ctx).showSnackBar(
-                                          SnackBar(
-                                            content: const Text(
-                                                'Dua copied to clipboard'),
-                                            backgroundColor: _accentEmerald,
-                                            duration:
-                                                const Duration(seconds: 1),
+                                      if (dua.arabic.isNotEmpty) ...[
+                                        const SizedBox(height: 12),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: _bgColor,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            border: Border.all(
+                                                width: 1.5,
+                                                color: _secondaryText
+                                                    .withOpacity(0.15)),
                                           ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Text(
-                                    dua.title,
-                                    textDirection: activeLang.isRtl
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    style: TextStyle(
-                                      fontSize: 16 * _fontScale,
-                                      fontWeight: FontWeight.w800,
-                                      color: _primaryText,
-                                    ),
+                                          child: Text(
+                                            dua.arabic,
+                                            textAlign: TextAlign.right,
+                                            textDirection: TextDirection.rtl,
+                                            style: TextStyle(
+                                              fontSize: 22 * _fontScale,
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.65,
+                                              color: _primaryText,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (dua.translation.isNotEmpty) ...[
+                                        const SizedBox(height: 12),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: Text(
+                                            dua.translation,
+                                            textDirection: rtlCard
+                                                ? TextDirection.rtl
+                                                : TextDirection.ltr,
+                                            style: TextStyle(
+                                              fontSize: 14.5 * _fontScale,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.5,
+                                              color: _primaryText
+                                                  .withOpacity(0.9),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (dua.reference.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: Text(
+                                            dua.reference,
+                                            textDirection: rtlCard
+                                                ? TextDirection.rtl
+                                                : TextDirection.ltr,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _accentEmerald,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: _bgColor,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                        width: 1.5,
-                                        color:
-                                            _secondaryText.withOpacity(0.15)),
-                                  ),
-                                  child: Text(
-                                    dua.arabic,
-                                    textAlign: TextAlign.right,
-                                    textDirection: TextDirection.rtl,
-                                    style: TextStyle(
-                                      fontSize: 22 * _fontScale,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.65,
-                                      color: _primaryText,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Text(
-                                    dua.translation,
-                                    textDirection: activeLang.isRtl
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    style: TextStyle(
-                                      fontSize: 14.5 * _fontScale,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.5,
-                                      color: _primaryText.withOpacity(0.9),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Text(
-                                    dua.reference,
-                                    textDirection: activeLang.isRtl
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: _accentEmerald,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ],
                 ),
         );
       },
+    );
+  }
+
+  void _openDuaEditor(
+      BuildContext ctx, DuaItem? existing, VoidCallback onSaved) {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final arabicCtrl = TextEditingController(text: existing?.arabic ?? '');
+    final transCtrl = TextEditingController(text: existing?.translation ?? '');
+    final refCtrl = TextEditingController(text: existing?.reference ?? '');
+
+    showDialog(
+      context: ctx,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: _cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(width: 1.5, color: _secondaryText.withOpacity(0.25)),
+        ),
+        title: Text(existing == null ? 'Add Custom Dua' : 'Edit Custom Dua',
+            style: TextStyle(color: _primaryText, fontWeight: FontWeight.w800)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                style: TextStyle(color: _primaryText),
+                decoration: const InputDecoration(
+                    labelText: 'Dua Title (e.g., Dua for Parents)'),
+              ),
+              TextField(
+                controller: arabicCtrl,
+                textDirection: TextDirection.rtl,
+                maxLines: 3,
+                style: TextStyle(color: _primaryText, fontSize: 20),
+                decoration:
+                    const InputDecoration(labelText: 'Arabic Text (Optional)'),
+              ),
+              TextField(
+                controller: transCtrl,
+                maxLines: 3,
+                style: TextStyle(color: _primaryText),
+                decoration:
+                    const InputDecoration(labelText: 'Meaning / Translation'),
+              ),
+              TextField(
+                controller: refCtrl,
+                style: TextStyle(color: _primaryText),
+                decoration: const InputDecoration(
+                    labelText: 'Reference / Note (Optional)'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: Text('Cancel', style: TextStyle(color: _secondaryText)),
+          ),
+          TextButton(
+            onPressed: () {
+              final title = titleCtrl.text.trim();
+              final arabic = arabicCtrl.text.trim();
+              final trans = transCtrl.text.trim();
+              if (title.isEmpty && arabic.isEmpty) return;
+
+              setState(() {
+                if (existing == null) {
+                  final newUid =
+                      'custom_${DateTime.now().millisecondsSinceEpoch}';
+                  _customDuas.insert(
+                    0,
+                    DuaItem(
+                      uid: newUid,
+                      displayNumber: 115 + _customDuas.length + 1,
+                      category: 'My Duas',
+                      title: title.isEmpty ? 'My Personal Dua' : title,
+                      arabic: arabic,
+                      translation: trans,
+                      reference: refCtrl.text.trim().isEmpty
+                          ? 'Personal Dua'
+                          : refCtrl.text.trim(),
+                      isCustom: true,
+                    ),
+                  );
+                } else {
+                  final idx =
+                      _customDuas.indexWhere((c) => c.uid == existing.uid);
+                  if (idx != -1) {
+                    _customDuas[idx] = DuaItem(
+                      uid: existing.uid,
+                      displayNumber: existing.displayNumber,
+                      category: 'My Duas',
+                      title: title.isEmpty ? 'My Personal Dua' : title,
+                      arabic: arabic,
+                      translation: trans,
+                      reference: refCtrl.text.trim().isEmpty
+                          ? 'Personal Dua'
+                          : refCtrl.text.trim(),
+                      isCustom: true,
+                    );
+                  }
+                }
+              });
+              _saveAll();
+              Navigator.pop(dCtx);
+              onSaved();
+            },
+            child: Text('Save',
+                style: TextStyle(
+                    color: _accentEmerald, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -3009,12 +3362,17 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // DHIKR COLLECTION MANAGER
+  // DHIKR COLLECTION MANAGER (WITH HOME SCREEN CHECKBOX FILTER)
   // ==========================================================================
 
   Widget _buildDhikrManagerPage() {
     return StatefulBuilder(
       builder: (ctx, setMgrState) {
+        final visibleHomeList = _activeHomeDhikrs;
+        final activeId = visibleHomeList[
+                _selectedDhikrIndex.clamp(0, visibleHomeList.length - 1)]
+            .id;
+
         return Scaffold(
           backgroundColor: _bgColor,
           appBar: AppBar(
@@ -3039,7 +3397,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             itemCount: _dhikrList.length,
             itemBuilder: (_, idx) {
               final item = _dhikrList[idx];
-              final isSelected = idx == _selectedDhikrIndex;
+              final isSelected = item.id == activeId;
               final itemToday = _dhikrTodayCounts[item.id] ?? 0;
               final itemTotal = _dhikrLifetimeCounts[item.id] ?? 0;
 
@@ -3056,9 +3414,51 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                   ),
                 ),
                 child: ListTile(
+                  leading: Checkbox(
+                    activeColor: _accentEmerald,
+                    checkColor: Colors.black,
+                    value: item.isEnabledOnHome,
+                    onChanged: (checked) {
+                      final newVal = checked ?? true;
+                      if (!newVal) {
+                        final enabledCount = _dhikrList
+                            .where((d) => d.isEnabledOnHome)
+                            .length;
+                        if (enabledCount <= 1) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                  'At least 1 Dhikr must stay ticked for the Home screen.'),
+                              backgroundColor: const Color(0xFFFB7185),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      setState(() {
+                        _dhikrList[idx] =
+                            item.copyWith(isEnabledOnHome: newVal);
+                        final updatedVisible = _activeHomeDhikrs;
+                        final foundIdx = updatedVisible
+                            .indexWhere((d) => d.id == activeId);
+                        _selectedDhikrIndex =
+                            foundIdx >= 0 ? foundIdx : 0;
+                      });
+                      setMgrState(() {});
+                      _saveAll();
+                    },
+                  ),
                   onTap: () {
                     setState(() {
-                      _selectedDhikrIndex = idx;
+                      if (!item.isEnabledOnHome) {
+                        _dhikrList[idx] =
+                            item.copyWith(isEnabledOnHome: true);
+                      }
+                      final updatedVisible = _activeHomeDhikrs;
+                      final foundIdx = updatedVisible
+                          .indexWhere((d) => d.id == item.id);
+                      _selectedDhikrIndex = foundIdx >= 0 ? foundIdx : 0;
                     });
                     _saveAll();
                     Navigator.pop(ctx);
@@ -3138,11 +3538,13 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                       Navigator.pop(dCtx);
                                       setState(() {
                                         _dhikrList.removeAt(idx);
-                                        if (_selectedDhikrIndex >=
-                                            _dhikrList.length) {
-                                          _selectedDhikrIndex =
-                                              _dhikrList.length - 1;
+                                        if (!_dhikrList.any(
+                                                (d) => d.isEnabledOnHome) &&
+                                            _dhikrList.isNotEmpty) {
+                                          _dhikrList[0] = _dhikrList[0]
+                                              .copyWith(isEnabledOnHome: true);
                                         }
+                                        _selectedDhikrIndex = 0;
                                       });
                                       setMgrState(() {});
                                       _saveAll();
@@ -3235,6 +3637,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     arabic: arabic,
                     meaning: meaningCtrl.text.trim(),
                     target: target > 0 ? target : 33,
+                    isEnabledOnHome: true,
                   ));
                 } else {
                   _dhikrList[editIndex!] = DhikrItem(
@@ -3243,6 +3646,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     arabic: arabic,
                     meaning: meaningCtrl.text.trim(),
                     target: target > 0 ? target : 33,
+                    isEnabledOnHome: existing.isEnabledOnHome,
                   );
                 }
               });
