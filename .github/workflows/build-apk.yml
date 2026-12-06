@@ -39,7 +39,7 @@ jobs:
                           print(f"Sanitized: {repr(fname)} -> {clean}")
           '
 
-      - name: Prepare Padded App Icon (Smaller, Balanced Launcher Icon)
+      - name: Prepare Padded App Icon (Compact, Balanced Launcher Icon)
         run: |
           python3 -c '
           from PIL import Image
@@ -49,7 +49,7 @@ jobs:
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               w, h = img.size
-              scale = 0.64
+              scale = 0.52
               nw, nh = int(w * scale), int(h * scale)
               resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
               canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -57,17 +57,22 @@ jobs:
               canvas.save(dst)
           ' || cp assets/icon/app_icon.png assets/icon/app_icon_padded.png
 
-      - name: Generate Android Platform Files, Native Audio Channel & 4x1 Live-Countdown Scenic Widget
+      - name: Generate Android Platform Files, Native Alarm Engine & 4x1 Live-Countdown Scenic Widget
         run: |
           flutter create . --platforms=android --org com.ahm --project-name tasbih
 
           mkdir -p android/app/src/main/kotlin/com/ahm/tasbih
 
-          # MainActivity.kt with Native MediaPlayer MethodChannel for instant res/raw playback
+          # 1. MainActivity.kt: Native MediaPlayer + Native AlarmManager Scheduler Channel
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/MainActivity.kt
           package com.ahm.tasbih
 
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.content.Context
+          import android.content.Intent
           import android.media.MediaPlayer
+          import android.os.Build
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
@@ -87,10 +92,91 @@ jobs:
                           }
                           "stopRaw" -> {
                               stopRawSound()
+                              TasbihAlarmReceiver.stopActiveAlarmSound()
+                              result.success(true)
+                          }
+                          "scheduleNativeAlarm" -> {
+                              val id = call.argument<Int>("id") ?: 1001
+                              val triggerMillis = call.argument<Long>("triggerMillis") ?: 0L
+                              val rawName = call.argument<String>("rawName") ?: "urgent_alert"
+                              val title = call.argument<String>("title") ?: "Tasbih Alert"
+                              val body = call.argument<String>("body") ?: ""
+                              scheduleNativeAlarm(id, triggerMillis, rawName, title, body)
+                              result.success(true)
+                          }
+                          "cancelAllNativeAlarms" -> {
+                              val maxId = call.argument<Int>("maxId") ?: 300
+                              cancelAllNativeAlarms(maxId)
                               result.success(true)
                           }
                           else -> result.notImplemented()
                       }
+                  }
+              }
+
+              private fun scheduleNativeAlarm(
+                  id: Int,
+                  triggerMillis: Long,
+                  rawName: String,
+                  title: String,
+                  body: String
+              ) {
+                  if (triggerMillis <= System.currentTimeMillis()) return
+                  try {
+                      val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                      val intent = Intent(this, TasbihAlarmReceiver::class.java).apply {
+                          action = TasbihAlarmReceiver.ACTION_PLAY_ALARM
+                          putExtra("alarm_id", id)
+                          putExtra("raw_name", rawName)
+                          putExtra("title", title)
+                          putExtra("body", body)
+                      }
+                      val pendingIntent = PendingIntent.getBroadcast(
+                          this,
+                          id,
+                          intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                          val showIntent = Intent(this, MainActivity::class.java)
+                          val showPi = PendingIntent.getActivity(
+                              this,
+                              id,
+                              showIntent,
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                          )
+                          val clockInfo = AlarmManager.AlarmClockInfo(triggerMillis, showPi)
+                          alarmManager.setAlarmClock(clockInfo, pendingIntent)
+                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
+                      } else {
+                          alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+              }
+
+              private fun cancelAllNativeAlarms(maxId: Int) {
+                  try {
+                      val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                      for (id in 100..maxId) {
+                          val intent = Intent(this, TasbihAlarmReceiver::class.java).apply {
+                              action = TasbihAlarmReceiver.ACTION_PLAY_ALARM
+                          }
+                          val pendingIntent = PendingIntent.getBroadcast(
+                              this,
+                              id,
+                              intent,
+                              PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                          )
+                          if (pendingIntent != null) {
+                              alarmManager.cancel(pendingIntent)
+                              pendingIntent.cancel()
+                          }
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
               }
 
@@ -127,6 +213,163 @@ jobs:
               override fun onDestroy() {
                   stopRawSound()
                   super.onDestroy()
+              }
+          }
+          EOF
+
+          # 2. TasbihAlarmReceiver.kt: Autonomous Background WakeLock + MediaPlayer + High-Priority Notification
+          cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihAlarmReceiver.kt
+          package com.ahm.tasbih
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.media.AudioAttributes
+          import android.media.AudioManager
+          import android.media.MediaPlayer
+          import android.os.Build
+          import android.os.PowerManager
+          import androidx.core.app.NotificationCompat
+
+          class TasbihAlarmReceiver : BroadcastReceiver() {
+
+              companion object {
+                  const val ACTION_PLAY_ALARM = "com.ahm.tasbih.ACTION_PLAY_NATIVE_ALARM"
+                  const val ACTION_DISMISS_ALARM = "com.ahm.tasbih.ACTION_DISMISS_NATIVE_ALARM"
+                  private var activePlayer: MediaPlayer? = null
+
+                  fun stopActiveAlarmSound() {
+                      try {
+                          activePlayer?.let {
+                              if (it.isPlaying) it.stop()
+                              it.release()
+                          }
+                      } catch (_: Exception) {
+                      } finally {
+                          activePlayer = null
+                      }
+                  }
+              }
+
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action == ACTION_DISMISS_ALARM) {
+                      stopActiveAlarmSound()
+                      val notifId = intent.getIntExtra("alarm_id", 1001)
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.cancel(notifId)
+                      return
+                  }
+
+                  val alarmId = intent.getIntExtra("alarm_id", 1001)
+                  val rawName = intent.getStringExtra("raw_name") ?: "urgent_alert"
+                  val title = intent.getStringExtra("title") ?: "Tasbih Alert"
+                  val body = intent.getStringExtra("body") ?: ""
+
+                  // Acquire brief WakeLock so screen/CPU wakes up even in deep sleep on Samsung devices
+                  val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                  val wakeLock = pm.newWakeLock(
+                      PowerManager.PARTIAL_WAKE_LOCK,
+                      "Tasbih::AlarmWakeLock"
+                  )
+                  try {
+                      wakeLock.acquire(15_000L)
+                  } catch (_: Exception) {}
+
+                  // 1. Play res/raw MP3 directly via Native MediaPlayer on Alarm/Notification stream
+                  try {
+                      stopActiveAlarmSound()
+                      val resId = context.resources.getIdentifier(rawName, "raw", context.packageName)
+                      if (resId != 0) {
+                          val mp = MediaPlayer()
+                          val afd = context.resources.openRawResourceFd(resId)
+                          if (afd != null) {
+                              mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                              afd.close()
+                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                  mp.setAudioAttributes(
+                                      AudioAttributes.Builder()
+                                          .setUsage(AudioAttributes.USAGE_ALARM)
+                                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                          .build()
+                                  )
+                              } else {
+                                  @Suppress("DEPRECATION")
+                                  mp.setAudioStreamType(AudioManager.STREAM_ALARM)
+                              }
+                              mp.prepare()
+                              mp.setOnCompletionListener { player ->
+                                  player.release()
+                                  if (activePlayer == player) activePlayer = null
+                              }
+                              activePlayer = mp
+                              mp.start()
+                          }
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+
+                  // 2. Show visible heads-up notification with tap-to-open & dismiss action
+                  try {
+                      val channelId = "tasbih_native_alarm_channel_v1"
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          val channel = NotificationChannel(
+                              channelId,
+                              "Tasbih Prayer & Fasting Alerts",
+                              NotificationManager.IMPORTANCE_HIGH
+                          ).apply {
+                              description = "Scheduled Islamic alerts"
+                              enableVibration(true)
+                              setSound(null, null) // Sound handled directly by MediaPlayer above
+                          }
+                          nm.createNotificationChannel(channel)
+                      }
+
+                      val openIntent = Intent(context, MainActivity::class.java).apply {
+                          flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                      }
+                      val openPi = PendingIntent.getActivity(
+                          context,
+                          alarmId,
+                          openIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+
+                      val stopIntent = Intent(context, TasbihAlarmReceiver::class.java).apply {
+                          action = ACTION_DISMISS_ALARM
+                          putExtra("alarm_id", alarmId)
+                      }
+                      val stopPi = PendingIntent.getBroadcast(
+                          context,
+                          alarmId + 5000,
+                          stopIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+
+                      val notification = NotificationCompat.Builder(context, channelId)
+                          .setSmallIcon(R.mipmap.ic_launcher)
+                          .setContentTitle(title)
+                          .setContentText(body)
+                          .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                          .setPriority(NotificationCompat.PRIORITY_MAX)
+                          .setCategory(NotificationCompat.CATEGORY_ALARM)
+                          .setAutoCancel(true)
+                          .setContentIntent(openPi)
+                          .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Sound", stopPi)
+                          .build()
+
+                      nm.notify(alarmId, notification)
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  } finally {
+                      try {
+                          if (wakeLock.isHeld) wakeLock.release()
+                      } catch (_: Exception) {}
+                  }
               }
           }
           EOF
@@ -323,7 +566,7 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
 
-          # Autonomous Native Kotlin Engine: Rounded Bitmap Clipper + Live MM:SS Chronometer + Exact Alarm Transitions
+          # Autonomous Native Kotlin Widget Provider
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihWidgetProvider.kt
           package com.ahm.tasbih
 
@@ -476,7 +719,6 @@ jobs:
                   val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
                   val tzOffsetHours = tz.getOffset(nowMillis) / 3600000.0
 
-                  // Solar calculation matching Flutter engine
                   val gamma = (2.0 * Math.PI / 365.0) * (dayOfYear - 1)
                   val eqTime = 229.18 * (0.000075 + 0.001868 * cos(gamma) - 0.032077 * sin(gamma) -
                           0.014615 * cos(2 * gamma) - 0.040849 * sin(2 * gamma))
@@ -507,7 +749,6 @@ jobs:
                   val sunriseText = "🌅 ${format12h(sunriseMin)}"
                   val sunsetText = "🌇 ${format12h(sunsetMin)}"
 
-                  // Helper to get exact wall-clock epoch millis for a minute-of-day today
                   fun millisAtMinute(targetMinuteOfDay: Int): Long {
                       val targetCal = Calendar.getInstance(tz).apply {
                           timeInMillis = nowMillis
@@ -520,7 +761,6 @@ jobs:
                       return targetCal.timeInMillis
                   }
 
-                  // Hijri Date calculation (rolls over at Maghrib / Sunset)
                   val hijriCal = Calendar.getInstance(tz).apply {
                       timeInMillis = nowMillis
                       if (currentMin >= sunsetMin) add(Calendar.DAY_OF_YEAR, 1)
@@ -551,7 +791,6 @@ jobs:
                   val hijriYearText = "$hYear"
                   val hijriDayMonthText = "$hDay ${monthNames[hMonth]}"
 
-                  // Select 1 of 8 Scenic Backgrounds
                   val bgRes = when {
                       (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 90) until fajrStartMin -> R.drawable.sehri_start
                       currentMin in fajrStartMin until (sunriseMin + 25) -> R.drawable.fajar_start
@@ -565,48 +804,40 @@ jobs:
 
                   val roundedBgBitmap = getRoundedScenicBitmap(context, bgRes)
 
-                  // Determine Status Label, Color, and Live Second-by-Second Countdown Target (if active)
                   var statusText = ""
                   var statusColorHex = "#FFFFFF"
                   var countdownEndWallMillis: Long? = null
 
                   when {
-                      // 1. Forbidden Sunrise Window (15 mins) -> Live MM:SS countdown
                       currentMin in sunriseMin until (sunriseMin + 15) -> {
                           statusText = "⛔ Sunrise (No Salah)"
                           statusColorHex = "#FB7185"
                           countdownEndWallMillis = millisAtMinute(sunriseMin + 15)
                       }
-                      // 2. Forbidden Zawwal Window (16 mins) -> Live MM:SS countdown
                       currentMin in zawwalStartMin until zawwalEndMin -> {
                           statusText = "⛔ Zawwal (No Salah)"
                           statusColorHex = "#FB7185"
                           countdownEndWallMillis = millisAtMinute(zawwalEndMin)
                       }
-                      // 3. Forbidden Sunset Window (last 15 mins before sunset) -> Live MM:SS countdown
                       currentMin in (sunsetMin - 15) until sunsetMin -> {
                           statusText = "⛔ Sunset (No Salah)"
                           statusColorHex = "#FB7185"
                           countdownEndWallMillis = millisAtMinute(sunsetMin)
                       }
-                      // 4. Sehri-to-Fajr 3-minute safety pause -> Live MM:SS countdown
                       currentMin in sehriEndMin until fajrStartMin -> {
                           statusText = "⏳ Fajr Pause"
                           statusColorHex = "#FBBF24"
                           countdownEndWallMillis = millisAtMinute(fajrStartMin)
                       }
-                      // 5. Sehri Last 30 Minutes (Ramadan or Sunnah Fasting Day) -> Live MM:SS countdown
                       (isRamadan || isSunnahFastDay) && currentMin in (sehriEndMin - 30) until sehriEndMin -> {
                           statusText = "🥣 Sehri Left"
                           statusColorHex = "#38BDF8"
                           countdownEndWallMillis = millisAtMinute(sehriEndMin)
                       }
-                      // 6. Iftar Window (30 mins from Sunset)
                       currentMin in sunsetMin until (sunsetMin + 30) -> {
                           statusText = "🍽️ Iftar Now (${format12h(sunsetMin)})"
                           statusColorHex = "#34D399"
                       }
-                      // 7. Daytime Salah Open
                       currentMin in fajrStartMin until sunsetMin -> {
                           if (isSunnahFastDay) {
                               statusText = "✨ Sunnah Fast • Salah Open"
@@ -621,7 +852,6 @@ jobs:
                               statusColorHex = "#FFFFFF"
                           }
                       }
-                      // 8. Nighttime (After Iftar + 30m until Fajr): Clean & empty center
                       else -> {
                           statusText = ""
                       }
@@ -681,7 +911,6 @@ jobs:
                       }
                   }
 
-                  // Schedule exact wake-up right when the current window or countdown ends (or next upcoming milestone)
                   val upcomingMilestones = listOf(
                       millisAtMinute(sehriEndMin - 30),
                       millisAtMinute(sehriEndMin),
@@ -734,7 +963,7 @@ jobs:
           }
           EOF
 
-          # Patch AndroidManifest.xml with Permissions, Boot/Time Receivers & Widget Provider
+          # Patch AndroidManifest.xml with Permissions, Native Alarm Receiver, Notification Receivers & Widget Provider
           python3 -c '
           import xml.etree.ElementTree as ET
           manifest_path = "android/app/src/main/AndroidManifest.xml"
@@ -748,6 +977,7 @@ jobs:
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.USE_EXACT_ALARM",
               "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.WAKE_LOCK",
               "android.permission.VIBRATE"
           ]
           existing_perms = [el.attrib.get(ns + "name") for el in root.findall("uses-permission")]
@@ -760,6 +990,36 @@ jobs:
           app = root.find("application")
           if app is not None:
               app.set(ns + "label", "Tasbih")
+
+              # Native Background Audio Alarm Receiver
+              alarm_rcv = ET.SubElement(app, "receiver")
+              alarm_rcv.set(ns + "name", "com.ahm.tasbih.TasbihAlarmReceiver")
+              alarm_rcv.set(ns + "exported", "true")
+              alarm_if = ET.SubElement(alarm_rcv, "intent-filter")
+              for act in [
+                  "com.ahm.tasbih.ACTION_PLAY_NATIVE_ALARM",
+                  "com.ahm.tasbih.ACTION_DISMISS_NATIVE_ALARM"
+              ]:
+                  a = ET.SubElement(alarm_if, "action")
+                  a.set(ns + "name", act)
+
+              # Flutter Local Notifications Receivers
+              fln_rcv = ET.SubElement(app, "receiver")
+              fln_rcv.set(ns + "name", "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver")
+              fln_rcv.set(ns + "exported", "false")
+
+              fln_boot = ET.SubElement(app, "receiver")
+              fln_boot.set(ns + "name", "com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver")
+              fln_boot.set(ns + "exported", "false")
+              fln_boot_if = ET.SubElement(fln_boot, "intent-filter")
+              for act in [
+                  "android.intent.action.BOOT_COMPLETED",
+                  "android.intent.action.MY_PACKAGE_REPLACED"
+              ]:
+                  a = ET.SubElement(fln_boot_if, "action")
+                  a.set(ns + "name", act)
+
+              # Home Screen Widget Receiver
               receiver = ET.SubElement(app, "receiver")
               receiver.set(ns + "name", "com.ahm.tasbih.TasbihWidgetProvider")
               receiver.set(ns + "exported", "true")
