@@ -10,11 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
+import 'ruqyah_feature.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   tz_data.initializeTimeZones();
   await NotificationService.instance.init();
+  await RuqyahService.instance.init();
   runApp(const TasbihApp());
 }
 
@@ -1619,6 +1621,11 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           'Tap anywhere on the screen to count. Switch Dhikr using ▲ / ▼ arrows, tick your preferred Dhikr in Manage Dhikr List, and hear a chime when your target completes.',
                         ),
                         featureRow(
+                          Icons.headphones_rounded,
+                          'Offline Ruqyah Shari\'ah Player',
+                          'Download or import Ruqyah Audios and Surahs, build custom repeat sequences with Your Choice, and listen in the background with lock-screen controls.',
+                        ),
+                        featureRow(
                           Icons.menu_book_rounded,
                           '115 Duas in 12 Languages',
                           'Read authentic daily Duas in 12 languages. Tap the ♥ circle in the top bar for favorites, or tap the + circle to add your own personal Duas.',
@@ -1669,7 +1676,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // HOME SCREEN (COMPACT DHIKR CARD + SMALLER BOTTOM BUTTONS + SYNCED HIJRI)
+  // HOME SCREEN
   // ==========================================================================
 
   Widget _buildHomeScreen() {
@@ -1702,7 +1709,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               child: Column(
                 children: [
-                  // Top Header Bar
                   Row(
                     children: [
                       Text(
@@ -1793,7 +1799,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
 
                   const SizedBox(height: 12),
 
-                  // Compact Dhikr Selector Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
@@ -1882,7 +1887,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
-                  // Center Counter Ring
                   Expanded(
                     child: Center(
                       child: Stack(
@@ -1935,7 +1939,6 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     ),
                   ),
 
-                  // Compact Bottom Row (Smaller Refresh & Smaller Today/Total Pill)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -2031,7 +2034,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 3-LINE MENU PAGE
+  // 3-LINE MENU PAGE (WITH RUQYAH SHARI'AH & ABOUT QR CODE)
   // ==========================================================================
 
   Widget _buildMenuPage() {
@@ -2058,6 +2061,9 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
         ].where((b) => b).length;
 
         final int activeHomeDhikrCount = _activeHomeDhikrs.length;
+        final int offlineRuqyahCount =
+            RuqyahService.instance.downloadedIds.length +
+                RuqyahService.instance.customTracks.length;
 
         void updateSetting(VoidCallback fn) {
           setState(fn);
@@ -2081,6 +2087,46 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              _sectionHeader('Ruqyah Shari\'ah & Audio'),
+              _settingsCard(
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: Icon(Icons.headphones_rounded,
+                      color: _accentEmerald, size: 28),
+                  title: Text('Ruqyah Shari\'ah',
+                      style: TextStyle(
+                          color: _primaryText,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800)),
+                  subtitle: Text(
+                      'Ruqyah Audio, Ayat & Surah ($offlineRuqyahCount offline)',
+                      style: TextStyle(
+                          color: _accentEmerald,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700)),
+                  trailing: Icon(Icons.chevron_right_rounded,
+                      color: _primaryText, size: 26),
+                  onTap: () async {
+                    await Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) => RuqyahMainScreen(
+                          bgColor: _bgColor,
+                          cardColor: _cardColor,
+                          primaryText: _primaryText,
+                          secondaryText: _secondaryText,
+                          accentEmerald: _accentEmerald,
+                        ),
+                      ),
+                    );
+                    setModalState(() {});
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
               _sectionHeader('Daily Duas & Language'),
               _settingsCard(
                 child: Column(
@@ -2558,6 +2604,69 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
+                      const Divider(height: 28, thickness: 1.5),
+                      Text(
+                        'Share App via QR Code',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: _primaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            width: 2,
+                            color: _accentEmerald.withOpacity(0.6),
+                          ),
+                        ),
+                        child: Image.asset(
+                          'assets/qr_code.png',
+                          width: 170,
+                          height: 170,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Scan to open GitHub Releases & download APK',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: _secondaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(const ClipboardData(
+                              text:
+                                  'https://github.com/NillBroun/Tasbih/releases'));
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content:
+                                  const Text('Release link copied to clipboard'),
+                              backgroundColor: _accentEmerald,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        icon: Icon(Icons.copy_rounded,
+                            size: 17, color: _accentEmerald),
+                        label: Text(
+                          'Copy Release Link',
+                          style: TextStyle(
+                            color: _accentEmerald,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2571,7 +2680,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // CLEAN AUDIO ALERTS & NOTIFICATIONS SCREEN (9 ALERTS + IN-APP VOLUME)
+  // CLEAN AUDIO ALERTS & NOTIFICATIONS SCREEN
   // ==========================================================================
 
   Widget _buildAudioAlertsPage() {
@@ -2918,7 +3027,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 12-LANGUAGE PICKER & DAILY DUAS READER (CIRCULAR ♥ & + TOP BUTTONS)
+  // 12-LANGUAGE PICKER & DAILY DUAS READER
   // ==========================================================================
 
   void _openLanguagePicker(BuildContext ctx, VoidCallback onChanged) {
@@ -3766,7 +3875,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // DHIKR COLLECTION MANAGER (WITH HOME SCREEN CHECKBOX FILTER)
+  // DHIKR COLLECTION MANAGER
   // ==========================================================================
 
   Widget _buildDhikrManagerPage() {
