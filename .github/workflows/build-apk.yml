@@ -67,13 +67,13 @@ jobs:
                   f.write(pub)
           '
 
-      - name: Generate Android Platform Files, Native Alarm Engine & 4x1 Live-Countdown Scenic Widget
+      - name: Generate Android Platform Files, Native Alarm & Ruqyah Media Engine & 4x1 Widget
         run: |
           flutter create . --platforms=android --org com.ahm --project-name tasbih
 
           mkdir -p android/app/src/main/kotlin/com/ahm/tasbih
 
-          # 1. MainActivity.kt: Native MediaPlayer (with App Volume) + Silent-StatusBar Exact Alarm Scheduler
+          # 1. MainActivity.kt: Native MediaPlayer + Alarm Scheduler + Ruqyah Media Controller Bridge
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/MainActivity.kt
           package com.ahm.tasbih
 
@@ -90,6 +90,7 @@ jobs:
 
           class MainActivity : FlutterActivity() {
               private val CHANNEL = "com.ahm.tasbih/audio"
+              private val RUQYAH_CHANNEL = "com.ahm.tasbih/ruqyah"
               private var mediaPlayer: MediaPlayer? = null
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -132,9 +133,52 @@ jobs:
                           else -> result.notImplemented()
                       }
                   }
+
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, RUQYAH_CHANNEL).setMethodCallHandler { call, result ->
+                      when (call.method) {
+                          "playPlaylist" -> {
+                              val paths = call.argument<List<String>>("paths") ?: emptyList()
+                              val titles = call.argument<List<String>>("titles") ?: emptyList()
+                              val subtitles = call.argument<List<String>>("subtitles") ?: emptyList()
+                              val startIndex = call.argument<Int>("startIndex") ?: 0
+                              val repeatMode = call.argument<String>("repeatMode") ?: "sequence"
+                              RuqyahMediaService.startPlaylist(this, paths, titles, subtitles, startIndex, repeatMode)
+                              result.success(true)
+                          }
+                          "togglePlayPause" -> {
+                              RuqyahMediaService.togglePlayPause(this)
+                              result.success(true)
+                          }
+                          "next" -> {
+                              RuqyahMediaService.playNext(this)
+                              result.success(true)
+                          }
+                          "previous" -> {
+                              RuqyahMediaService.playPrevious(this)
+                              result.success(true)
+                          }
+                          "seekTo" -> {
+                              val posMs = call.argument<Int>("positionMs") ?: 0
+                              RuqyahMediaService.seekTo(posMs)
+                              result.success(true)
+                          }
+                          "setRepeatMode" -> {
+                              val mode = call.argument<String>("repeatMode") ?: "sequence"
+                              RuqyahMediaService.setRepeatMode(this, mode)
+                              result.success(true)
+                          }
+                          "stop" -> {
+                              RuqyahMediaService.stopService(this)
+                              result.success(true)
+                          }
+                          "getPlaybackState" -> {
+                              result.success(RuqyahMediaService.getStateMap())
+                          }
+                          else -> result.notImplemented()
+                      }
+                  }
               }
 
-              // Instantly silence active background alarm if Volume Up/Down is pressed while app is open
               override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
                   if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
                       if (TasbihAlarmReceiver.isPlaying()) {
@@ -145,7 +189,6 @@ jobs:
                   return super.onKeyDown(keyCode, event)
               }
 
-              // Uses setExactAndAllowWhileIdle so no permanent clock icon appears in the status bar
               private fun scheduleNativeAlarm(
                   id: Int,
                   triggerMillis: Long,
@@ -242,7 +285,340 @@ jobs:
           }
           EOF
 
-          # 2. TasbihAlarmReceiver.kt: Background MediaPlayer + App Volume + Instant Stop on Volume/Power Keys
+          # 2. RuqyahMediaService.kt: Background MediaPlayer + Notification Bar with Tasbih Logo
+          cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/RuqyahMediaService.kt
+          package com.ahm.tasbih
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.BitmapFactory
+          import android.media.AudioAttributes
+          import android.media.MediaPlayer
+          import android.os.Build
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+          import java.io.File
+
+          class RuqyahMediaService : Service() {
+
+              companion object {
+                  const val ACTION_PLAY_PAUSE = "com.ahm.tasbih.RUQYAH_PLAY_PAUSE"
+                  const val ACTION_NEXT = "com.ahm.tasbih.RUQYAH_NEXT"
+                  const val ACTION_PREV = "com.ahm.tasbih.RUQYAH_PREV"
+                  const val ACTION_STOP = "com.ahm.tasbih.RUQYAH_STOP"
+                  const val CHANNEL_ID = "tasbih_ruqyah_media_channel_v1"
+                  const val NOTIF_ID = 9091
+
+                  private var player: MediaPlayer? = null
+                  private var paths: List<String> = emptyList()
+                  private var titles: List<String> = emptyList()
+                  private var subtitles: List<String> = emptyList()
+                  private var currentIndex: Int = 0
+                  private var repeatMode: String = "sequence"
+                  private var isPlayingState: Boolean = false
+                  private var isActiveSession: Boolean = false
+
+                  fun startPlaylist(
+                      context: Context,
+                      newPaths: List<String>,
+                      newTitles: List<String>,
+                      newSubtitles: List<String>,
+                      startIndex: Int,
+                      mode: String
+                  ) {
+                      if (newPaths.isEmpty()) return
+                      paths = newPaths
+                      titles = newTitles
+                      subtitles = newSubtitles
+                      currentIndex = startIndex.coerceIn(0, newPaths.size - 1)
+                      repeatMode = mode
+                      isActiveSession = true
+
+                      val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                          action = "START_TRACK"
+                      }
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          context.startForegroundService(intent)
+                      } else {
+                          context.startService(intent)
+                      }
+                  }
+
+                  fun togglePlayPause(context: Context) {
+                      if (!isActiveSession) return
+                      val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                          action = ACTION_PLAY_PAUSE
+                      }
+                      context.startService(intent)
+                  }
+
+                  fun playNext(context: Context) {
+                      if (!isActiveSession || paths.isEmpty()) return
+                      val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                          action = ACTION_NEXT
+                      }
+                      context.startService(intent)
+                  }
+
+                  fun playPrevious(context: Context) {
+                      if (!isActiveSession || paths.isEmpty()) return
+                      val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                          action = ACTION_PREV
+                      }
+                      context.startService(intent)
+                  }
+
+                  fun seekTo(posMs: Int) {
+                      try {
+                          player?.let {
+                              val dur = it.duration
+                              if (dur > 0) {
+                                  it.seekTo(posMs.coerceIn(0, dur))
+                              }
+                          }
+                      } catch (_: Exception) {}
+                  }
+
+                  fun setRepeatMode(context: Context, mode: String) {
+                      repeatMode = mode
+                      if (isActiveSession) {
+                          val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                              action = "UPDATE_NOTIF"
+                          }
+                          context.startService(intent)
+                      }
+                  }
+
+                  fun stopService(context: Context) {
+                      val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                          action = ACTION_STOP
+                      }
+                      context.startService(intent)
+                  }
+
+                  fun getStateMap(): Map<String, Any> {
+                      val pos = try { if (isActiveSession && player != null) player!!.currentPosition else 0 } catch (_: Exception) { 0 }
+                      val dur = try { if (isActiveSession && player != null) player!!.duration else 0 } catch (_: Exception) { 0 }
+                      val path = if (isActiveSession && currentIndex in paths.indices) paths[currentIndex] else ""
+                      val title = if (isActiveSession && currentIndex in titles.indices) titles[currentIndex] else ""
+                      val subtitle = if (isActiveSession && currentIndex in subtitles.indices) subtitles[currentIndex] else ""
+                      return mapOf(
+                          "isActive" to isActiveSession,
+                          "isPlaying" to isPlayingState,
+                          "currentIndex" to currentIndex,
+                          "totalTracks" to paths.size,
+                          "currentPath" to path,
+                          "currentTitle" to title,
+                          "currentSubtitle" to subtitle,
+                          "positionMs" to pos,
+                          "durationMs" to dur,
+                          "repeatMode" to repeatMode
+                      )
+                  }
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  when (intent?.action) {
+                      "START_TRACK" -> {
+                          playCurrentTrack()
+                      }
+                      ACTION_PLAY_PAUSE -> {
+                          try {
+                              player?.let {
+                                  if (it.isPlaying) {
+                                      it.pause()
+                                      isPlayingState = false
+                                  } else {
+                                      it.start()
+                                      isPlayingState = true
+                                  }
+                                  updateNotification()
+                              }
+                          } catch (_: Exception) {}
+                      }
+                      ACTION_NEXT -> {
+                          if (paths.isNotEmpty()) {
+                              currentIndex = (currentIndex + 1) % paths.size
+                              playCurrentTrack()
+                          }
+                      }
+                      ACTION_PREV -> {
+                          if (paths.isNotEmpty()) {
+                              currentIndex = if (currentIndex - 1 < 0) paths.size - 1 else currentIndex - 1
+                              playCurrentTrack()
+                          }
+                      }
+                      "UPDATE_NOTIF" -> {
+                          updateNotification()
+                      }
+                      ACTION_STOP -> {
+                          releasePlayer()
+                          isActiveSession = false
+                          isPlayingState = false
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                              stopForeground(STOP_FOREGROUND_REMOVE)
+                          } else {
+                              @Suppress("DEPRECATION")
+                              stopForeground(true)
+                          }
+                          stopSelf()
+                      }
+                  }
+                  return START_NOT_STICKY
+              }
+
+              private fun playCurrentTrack() {
+                  if (currentIndex !in paths.indices) return
+                  val filePath = paths[currentIndex]
+                  val file = File(filePath)
+                  if (!file.exists()) {
+                      handleTrackCompleted()
+                      return
+                  }
+
+                  try {
+                      releasePlayer()
+                      val mp = MediaPlayer()
+                      mp.setAudioAttributes(
+                          AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                              .build()
+                      )
+                      mp.setDataSource(filePath)
+                      mp.setOnPreparedListener {
+                          it.start()
+                          isPlayingState = true
+                          isActiveSession = true
+                          updateNotification()
+                      }
+                      mp.setOnCompletionListener {
+                          handleTrackCompleted()
+                      }
+                      mp.setOnErrorListener { _, _, _ ->
+                          handleTrackCompleted()
+                          true
+                      }
+                      player = mp
+                      mp.prepareAsync()
+                      updateNotification()
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                      handleTrackCompleted()
+                  }
+              }
+
+              private fun handleTrackCompleted() {
+                  when (repeatMode) {
+                      "loop_one" -> {
+                          playCurrentTrack()
+                      }
+                      "sequence" -> {
+                          if (currentIndex + 1 < paths.size) {
+                              currentIndex++
+                              playCurrentTrack()
+                          } else {
+                              isPlayingState = false
+                              updateNotification()
+                          }
+                      }
+                      "loop_all" -> {
+                          if (paths.isNotEmpty()) {
+                              currentIndex = (currentIndex + 1) % paths.size
+                              playCurrentTrack()
+                          }
+                      }
+                      else -> {
+                          isPlayingState = false
+                          updateNotification()
+                      }
+                  }
+              }
+
+              private fun updateNotification() {
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(
+                          CHANNEL_ID,
+                          "Tasbih Ruqyah Audio Player",
+                          NotificationManager.IMPORTANCE_LOW
+                      ).apply {
+                          description = "Background Ruqyah & Surah playback controls"
+                          setShowBadge(false)
+                      }
+                      nm.createNotificationChannel(channel)
+                  }
+
+                  val openIntent = Intent(this, MainActivity::class.java).apply {
+                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                  }
+                  val openPi = PendingIntent.getActivity(
+                      this, 901, openIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+
+                  fun servicePi(act: String, reqCode: Int): PendingIntent {
+                      val i = Intent(this, RuqyahMediaService::class.java).apply { action = act }
+                      return PendingIntent.getService(
+                          this, reqCode, i,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                  }
+
+                  val title = if (currentIndex in titles.indices) titles[currentIndex] else "Ruqyah Audio"
+                  val sub = if (currentIndex in subtitles.indices) subtitles[currentIndex] else "Tasbih Ruqyah Player"
+                  val counterLabel = if (paths.size > 1) " (${currentIndex + 1}/${paths.size})" else ""
+                  val largeIcon = BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
+
+                  val playPauseIcon = if (isPlayingState) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+                  val playPauseText = if (isPlayingState) "Pause" else "Play"
+
+                  val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setLargeIcon(largeIcon)
+                      .setContentTitle("$title$counterLabel")
+                      .setContentText(sub)
+                      .setContentIntent(openPi)
+                      .setOngoing(isPlayingState)
+                      .setOnlyAlertOnce(true)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .addAction(android.R.drawable.ic_media_previous, "Previous", servicePi(ACTION_PREV, 902))
+                      .addAction(playPauseIcon, playPauseText, servicePi(ACTION_PLAY_PAUSE, 903))
+                      .addAction(android.R.drawable.ic_media_next, "Next", servicePi(ACTION_NEXT, 904))
+                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", servicePi(ACTION_STOP, 905))
+                      .build()
+
+                  startForeground(NOTIF_ID, notification)
+              }
+
+              private fun releasePlayer() {
+                  try {
+                      player?.let {
+                          if (it.isPlaying) it.stop()
+                          it.release()
+                      }
+                  } catch (_: Exception) {
+                  } finally {
+                      player = null
+                  }
+              }
+
+              override fun onDestroy() {
+                  releasePlayer()
+                  isActiveSession = false
+                  isPlayingState = false
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          # 3. TasbihAlarmReceiver.kt
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/TasbihAlarmReceiver.kt
           package com.ahm.tasbih
 
@@ -470,7 +846,6 @@ jobs:
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
 
-          # Borderless Dark Scrim Overlay
           cat << 'EOF' > android/app/src/main/res/drawable/widget_scrim_overlay.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -484,7 +859,6 @@ jobs:
           </shape>
           EOF
 
-          # RelativeLayout 4x1 Widget
           cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget_layout.xml
           <?xml version="1.0" encoding="utf-8"?>
           <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -1048,7 +1422,7 @@ jobs:
           }
           EOF
 
-          # Patch AndroidManifest.xml with Permissions, Native Alarm Receiver, Notification Receivers & Widget Provider
+          # Patch AndroidManifest.xml with Permissions, Native Alarm Receiver, Ruqyah Foreground Service & Widget Provider
           python3 -c '
           import xml.etree.ElementTree as ET
           manifest_path = "android/app/src/main/AndroidManifest.xml"
@@ -1058,6 +1432,9 @@ jobs:
           ns = "{http://schemas.android.com/apk/res/android}"
 
           perms = [
+              "android.permission.INTERNET",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.USE_EXACT_ALARM",
@@ -1075,6 +1452,11 @@ jobs:
           app = root.find("application")
           if app is not None:
               app.set(ns + "label", "Tasbih")
+
+              media_srv = ET.SubElement(app, "service")
+              media_srv.set(ns + "name", "com.ahm.tasbih.RuqyahMediaService")
+              media_srv.set(ns + "exported", "false")
+              media_srv.set(ns + "foregroundServiceType", "mediaPlayback")
 
               alarm_rcv = ET.SubElement(app, "receiver")
               alarm_rcv.set(ns + "name", "com.ahm.tasbih.TasbihAlarmReceiver")
@@ -1126,7 +1508,7 @@ jobs:
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           '
 
-          # Enable Core Library Desugaring & Disable R8 Minification
+          # Enable Core Library Desugaring, Force compileSdk 36 for all plugins (e.g. file_picker) & Disable R8 Minification
           python3 -c '
           import os
           for path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
@@ -1144,6 +1526,39 @@ jobs:
                           content += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n"
                   with open(path, "w") as f:
                       f.write(content)
+
+          for root_gradle in ["android/build.gradle.kts", "android/build.gradle"]:
+              if os.path.exists(root_gradle):
+                  with open(root_gradle, "r") as f:
+                      g = f.read()
+                  if "compileSdkVersion(36)" not in g and "compileSdkVersion 36" not in g:
+                      if root_gradle.endswith(".kts"):
+                          g += """
+          subprojects {
+              afterEvaluate {
+                  extensions.findByName("android")?.let { ext ->
+                      try {
+                          val m = ext.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
+                          m.invoke(ext, 36)
+                      } catch (_: Exception) {}
+                  }
+              }
+          }
+          """
+                      else:
+                          g += """
+          subprojects {
+              afterEvaluate { project ->
+                  if (project.hasProperty("android")) {
+                      project.android {
+                          compileSdkVersion 36
+                      }
+                  }
+              }
+          }
+          """
+                  with open(root_gradle, "w") as f:
+                      f.write(g)
           '
 
       - name: Get Dependencies & Generate Custom App Icon
