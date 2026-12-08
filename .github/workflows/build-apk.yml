@@ -1531,11 +1531,12 @@ jobs:
               if os.path.exists(root_gradle):
                   with open(root_gradle, "r") as f:
                       g = f.read()
-                  if "compileSdkVersion(36)" not in g and "compileSdkVersion 36" not in g:
+                  if "tasbih_sdk_fix" not in g:
                       if root_gradle.endswith(".kts"):
                           g += """
+          // tasbih_sdk_fix
           subprojects {
-              afterEvaluate {
+              val applySdkFix = Action<Project> {
                   extensions.findByName("android")?.let { ext ->
                       try {
                           val m = ext.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
@@ -1543,17 +1544,28 @@ jobs:
                       } catch (_: Exception) {}
                   }
               }
+              if (state.executed) {
+                  applySdkFix.execute(this)
+              } else {
+                  afterEvaluate(applySdkFix)
+              }
           }
           """
                       else:
                           g += """
+          // tasbih_sdk_fix
           subprojects {
-              afterEvaluate { project ->
-                  if (project.hasProperty("android")) {
-                      project.android {
+              def applySdkFix = { Project p ->
+                  if (p.hasProperty("android")) {
+                      p.android {
                           compileSdkVersion 36
                       }
                   }
+              }
+              if (state.executed) {
+                  applySdkFix(this)
+              } else {
+                  afterEvaluate(applySdkFix)
               }
           }
           """
