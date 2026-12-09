@@ -145,6 +145,14 @@ jobs:
                               RuqyahMediaService.startPlaylist(this, paths, titles, subtitles, startIndex, repeatMode)
                               result.success(true)
                           }
+                          "updateQueue" -> {
+                              val paths = call.argument<List<String>>("paths") ?: emptyList()
+                              val titles = call.argument<List<String>>("titles") ?: emptyList()
+                              val subtitles = call.argument<List<String>>("subtitles") ?: emptyList()
+                              val newIndex = call.argument<Int>("newIndex") ?: 0
+                              RuqyahMediaService.updateQueue(this, paths, titles, subtitles, newIndex)
+                              result.success(true)
+                          }
                           "togglePlayPause" -> {
                               RuqyahMediaService.togglePlayPause(this)
                               result.success(true)
@@ -285,7 +293,7 @@ jobs:
           }
           EOF
 
-          # 2. RuqyahMediaService.kt: Background MediaPlayer + Notification Bar with Tasbih Logo
+          # 2. RuqyahMediaService.kt: Background MediaPlayer + MediaStyle Notification with Tasbih Logo
           cat << 'EOF' > android/app/src/main/kotlin/com/ahm/tasbih/RuqyahMediaService.kt
           package com.ahm.tasbih
 
@@ -300,7 +308,11 @@ jobs:
           import android.media.MediaPlayer
           import android.os.Build
           import android.os.IBinder
+          import android.support.v4.media.MediaMetadataCompat
+          import android.support.v4.media.session.MediaSessionCompat
+          import android.support.v4.media.session.PlaybackStateCompat
           import androidx.core.app.NotificationCompat
+          import androidx.media.app.NotificationCompat.MediaStyle
           import java.io.File
 
           class RuqyahMediaService : Service() {
@@ -310,7 +322,7 @@ jobs:
                   const val ACTION_NEXT = "com.ahm.tasbih.RUQYAH_NEXT"
                   const val ACTION_PREV = "com.ahm.tasbih.RUQYAH_PREV"
                   const val ACTION_STOP = "com.ahm.tasbih.RUQYAH_STOP"
-                  const val CHANNEL_ID = "tasbih_ruqyah_media_channel_v1"
+                  const val CHANNEL_ID = "tasbih_ruqyah_media_channel_v2"
                   const val NOTIF_ID = 9091
 
                   private var player: MediaPlayer? = null
@@ -344,6 +356,26 @@ jobs:
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                           context.startForegroundService(intent)
                       } else {
+                          context.startService(intent)
+                      }
+                  }
+
+                  fun updateQueue(
+                      context: Context,
+                      newPaths: List<String>,
+                      newTitles: List<String>,
+                      newSubtitles: List<String>,
+                      newIndex: Int
+                  ) {
+                      if (newPaths.isEmpty()) return
+                      paths = newPaths
+                      titles = newTitles
+                      subtitles = newSubtitles
+                      currentIndex = newIndex.coerceIn(0, newPaths.size - 1)
+                      if (isActiveSession) {
+                          val intent = Intent(context, RuqyahMediaService::class.java).apply {
+                              action = "UPDATE_NOTIF"
+                          }
                           context.startService(intent)
                       }
                   }
@@ -418,6 +450,36 @@ jobs:
                           "durationMs" to dur,
                           "repeatMode" to repeatMode
                       )
+                  }
+              }
+
+              private var mediaSession: MediaSessionCompat? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  mediaSession = MediaSessionCompat(this, "TasbihRuqyahSession").apply {
+                      setCallback(object : MediaSessionCompat.Callback() {
+                          override fun onPlay() {
+                              togglePlayPause(this@RuqyahMediaService)
+                          }
+                          override fun onPause() {
+                              togglePlayPause(this@RuqyahMediaService)
+                          }
+                          override fun onSkipToNext() {
+                              playNext(this@RuqyahMediaService)
+                          }
+                          override fun onSkipToPrevious() {
+                              playPrevious(this@RuqyahMediaService)
+                          }
+                          override fun onSeekTo(pos: Long) {
+                              seekTo(pos.toInt())
+                              updateNotification()
+                          }
+                          override fun onStop() {
+                              stopService(this@RuqyahMediaService)
+                          }
+                      })
+                      isActive = true
                   }
               }
 
@@ -546,7 +608,7 @@ jobs:
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       val channel = NotificationChannel(
                           CHANNEL_ID,
-                          "Tasbih Ruqyah Audio Player",
+                          "Tasbih Ruqyah Media Player",
                           NotificationManager.IMPORTANCE_LOW
                       ).apply {
                           description = "Background Ruqyah & Surah playback controls"
@@ -576,6 +638,35 @@ jobs:
                   val counterLabel = if (paths.size > 1) " (${currentIndex + 1}/${paths.size})" else ""
                   val largeIcon = BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
 
+                  val dur = try { if (player != null) player!!.duration.toLong() else 0L } catch (_: Exception) { 0L }
+                  val pos = try { if (player != null) player!!.currentPosition.toLong() else 0L } catch (_: Exception) { 0L }
+
+                  mediaSession?.setMetadata(
+                      MediaMetadataCompat.Builder()
+                          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "$title$counterLabel")
+                          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, sub)
+                          .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Tasbih Ruqyah")
+                          .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, largeIcon)
+                          .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, if (dur > 0) dur else -1L)
+                          .build()
+                  )
+
+                  val state = if (isPlayingState) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
+                  mediaSession?.setPlaybackState(
+                      PlaybackStateCompat.Builder()
+                          .setActions(
+                              PlaybackStateCompat.ACTION_PLAY or
+                              PlaybackStateCompat.ACTION_PAUSE or
+                              PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                              PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
+                              PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+                              PlaybackStateCompat.ACTION_SEEK_TO or
+                              PlaybackStateCompat.ACTION_STOP
+                          )
+                          .setState(state, pos, 1.0f)
+                          .build()
+                  )
+
                   val playPauseIcon = if (isPlayingState) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
                   val playPauseText = if (isPlayingState) "Pause" else "Play"
 
@@ -584,14 +675,21 @@ jobs:
                       .setLargeIcon(largeIcon)
                       .setContentTitle("$title$counterLabel")
                       .setContentText(sub)
+                      .setSubText("Tasbih Ruqyah")
                       .setContentIntent(openPi)
                       .setOngoing(isPlayingState)
                       .setOnlyAlertOnce(true)
+                      .setShowWhen(false)
                       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                       .addAction(android.R.drawable.ic_media_previous, "Previous", servicePi(ACTION_PREV, 902))
                       .addAction(playPauseIcon, playPauseText, servicePi(ACTION_PLAY_PAUSE, 903))
                       .addAction(android.R.drawable.ic_media_next, "Next", servicePi(ACTION_NEXT, 904))
                       .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", servicePi(ACTION_STOP, 905))
+                      .setStyle(
+                          MediaStyle()
+                              .setMediaSession(mediaSession?.sessionToken)
+                              .setShowActionsInCompactView(0, 1, 2)
+                      )
                       .build()
 
                   startForeground(NOTIF_ID, notification)
@@ -611,6 +709,8 @@ jobs:
 
               override fun onDestroy() {
                   releasePlayer()
+                  mediaSession?.release()
+                  mediaSession = null
                   isActiveSession = false
                   isPlayingState = false
                   super.onDestroy()
@@ -1508,7 +1608,7 @@ jobs:
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           '
 
-          # Enable Core Library Desugaring, Force compileSdk 36 for all plugins (e.g. file_picker) & Disable R8 Minification
+          # Enable Core Library Desugaring, androidx.media & Force compileSdk 36 for all plugins
           python3 -c '
           import os
           for path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
@@ -1519,11 +1619,11 @@ jobs:
                       if path.endswith(".kts"):
                           content = content.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
                           content = content.replace("release {", "release {\n            isMinifyEnabled = false\n            isShrinkResources = false")
-                          content += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+                          content += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n    implementation(\"androidx.media:media:1.7.0\")\n}\n"
                       else:
                           content = content.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true")
                           content = content.replace("release {", "release {\n            minifyEnabled false\n            shrinkResources false")
-                          content += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n"
+                          content += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n    implementation \"androidx.media:media:1.7.0\"\n}\n"
                   with open(path, "w") as f:
                       f.write(content)
 
