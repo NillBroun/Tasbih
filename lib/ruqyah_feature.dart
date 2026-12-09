@@ -95,7 +95,7 @@ class PlayableRuqyahTrack {
 }
 
 const List<RuqyahCatalogItem> kRuqyahCatalog = [
-  // --- 1 to 29: Exact Sequence from PDF 1 (Skipping #29 App Link, #30 becomes #29) ---
+  // --- 1 to 29: Exact Sequence from PDF 1 ---
   RuqyahCatalogItem(
     id: 'r_1',
     fileName: '1.mp3',
@@ -156,7 +156,8 @@ const List<RuqyahCatalogItem> kRuqyahCatalog = [
     id: 'r_8',
     fileName: '8.mp3',
     title: '8. Eight Surahs Ruqyah',
-    subtitle: 'Surah Yaseen, As-Saffat, Ad-Dukhan, Al-Jinn, Az-Zalzalah & 3 Quls • 51 mins',
+    subtitle:
+        'Surah Yaseen, As-Saffat, Ad-Dukhan, Al-Jinn, Az-Zalzalah & 3 Quls • 51 mins',
     sizeLabel: '12 MB',
     section: RuqyahSectionType.audio,
   ),
@@ -363,7 +364,7 @@ const List<RuqyahCatalogItem> kRuqyahCatalog = [
     section: RuqyahSectionType.audio,
   ),
 
-  // --- 18 RUQYAH AYAT & SURAH TRACKS (No Serial Numbers, Exact Filenames) ---
+  // --- 18 RUQYAH AYAT & SURAH TRACKS (Clean Names Without Numbers) ---
   RuqyahCatalogItem(
     id: 'a_1',
     fileName: 'al_fatihah.mp3',
@@ -511,7 +512,7 @@ const List<RuqyahCatalogItem> kRuqyahCatalog = [
 ];
 
 // ============================================================================
-// 2. SINGLETON BACKGROUND DOWNLOAD & MEDIA ENGINE (PERSISTS ACROSS BACK NAV)
+// 2. SINGLETON BACKGROUND DOWNLOAD & MEDIA ENGINE
 // ============================================================================
 
 class RuqyahService extends ChangeNotifier {
@@ -524,13 +525,13 @@ class RuqyahService extends ChangeNotifier {
   Directory? _ruqyahDir;
 
   final Set<String> _downloadedIds = {};
-  final Map<String, double> _downloadProgress = {}; // 0.0 - 1.0
+  final Map<String, double> _downloadProgress = {};
   final List<String> _downloadQueue = [];
   bool _isDownloadingWorkerRunning = false;
 
   List<CustomImportedTrack> _customTracks = [];
+  List<PlayableRuqyahTrack> _activePlaylist = [];
 
-  // Playback snapshot polled from native foreground service
   bool isActive = false;
   bool isPlaying = false;
   int currentIndex = 0;
@@ -540,13 +541,15 @@ class RuqyahService extends ChangeNotifier {
   String currentSubtitle = '';
   int positionMs = 0;
   int durationMs = 0;
-  String repeatMode = 'sequence'; // single, loop_one, sequence, loop_all
+  String repeatMode = 'sequence'; // sequence, loop_one, loop_all
+  bool isShuffle = false;
   Timer? _pollTimer;
 
   Set<String> get downloadedIds => _downloadedIds;
   Map<String, double> get downloadProgress => _downloadProgress;
   List<String> get downloadQueue => _downloadQueue;
   List<CustomImportedTrack> get customTracks => _customTracks;
+  List<PlayableRuqyahTrack> get activePlaylist => _activePlaylist;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -596,7 +599,6 @@ class RuqyahService extends ChangeNotifier {
   bool isQueuedOrDownloading(String id) =>
       _downloadProgress.containsKey(id) || _downloadQueue.contains(id);
 
-  // Enqueue item for sequential background download (continues even if user navigates back)
   void enqueueDownload(RuqyahCatalogItem item) {
     if (isDownloaded(item.id) || isQueuedOrDownloading(item.id)) return;
     _downloadQueue.add(item.id);
@@ -683,7 +685,6 @@ class RuqyahService extends ChangeNotifier {
     _isDownloadingWorkerRunning = false;
   }
 
-  // Import local audio file from device storage into Ruqyah Audio or Ruqyah Ayat
   Future<bool> importLocalAudio(RuqyahSectionType section) async {
     await init();
     final result = await FilePicker.platform.pickFiles(
@@ -757,7 +758,6 @@ class RuqyahService extends ChangeNotifier {
       RuqyahSectionType section) {
     final List<PlayableRuqyahTrack> list = [];
 
-    // Custom imported tracks appear first
     for (final c in _customTracks.where((t) => t.section == section)) {
       if (File(c.localPath).existsSync()) {
         list.add(PlayableRuqyahTrack(
@@ -772,7 +772,6 @@ class RuqyahService extends ChangeNotifier {
       }
     }
 
-    // Downloaded catalog tracks
     for (final item in kRuqyahCatalog.where((t) => t.section == section)) {
       if (_downloadedIds.contains(item.id)) {
         list.add(PlayableRuqyahTrack(
@@ -789,13 +788,13 @@ class RuqyahService extends ChangeNotifier {
     return list;
   }
 
-  // Native Foreground Media Service Controls
   Future<void> playPlaylist({
     required List<PlayableRuqyahTrack> tracks,
     int startIndex = 0,
     String mode = 'sequence',
   }) async {
     if (tracks.isEmpty) return;
+    _activePlaylist = List.from(tracks);
     await _channel.invokeMethod('playPlaylist', {
       'paths': tracks.map((t) => t.localPath).toList(),
       'titles': tracks.map((t) => t.title).toList(),
@@ -804,6 +803,60 @@ class RuqyahService extends ChangeNotifier {
       'repeatMode': mode,
     });
     await _syncNativePlaybackState();
+  }
+
+  Future<void> toggleShuffle() async {
+    if (_activePlaylist.length <= 1) return;
+    isShuffle = !isShuffle;
+    if (isShuffle) {
+      final currentTrack = _activePlaylist[currentIndex.clamp(0, _activePlaylist.length - 1)];
+      final others = List<PlayableRuqyahTrack>.from(_activePlaylist)
+        ..removeAt(currentIndex.clamp(0, _activePlaylist.length - 1))
+        ..shuffle();
+      _activePlaylist = [currentTrack, ...others];
+      await _channel.invokeMethod('updateQueue', {
+        'paths': _activePlaylist.map((t) => t.localPath).toList(),
+        'titles': _activePlaylist.map((t) => t.title).toList(),
+        'subtitles': _activePlaylist.map((t) => t.subtitle).toList(),
+        'newIndex': 0,
+      });
+    }
+    notifyListeners();
+  }
+
+  Future<void> moveQueueItem(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 ||
+        oldIndex >= _activePlaylist.length ||
+        newIndex < 0 ||
+        newIndex >= _activePlaylist.length) return;
+    final item = _activePlaylist.removeAt(oldIndex);
+    _activePlaylist.insert(newIndex, item);
+
+    int updatedCurIdx = currentIndex;
+    if (oldIndex == currentIndex) {
+      updatedCurIdx = newIndex;
+    } else if (oldIndex < currentIndex && newIndex >= currentIndex) {
+      updatedCurIdx--;
+    } else if (oldIndex > currentIndex && newIndex <= currentIndex) {
+      updatedCurIdx++;
+    }
+
+    await _channel.invokeMethod('updateQueue', {
+      'paths': _activePlaylist.map((t) => t.localPath).toList(),
+      'titles': _activePlaylist.map((t) => t.title).toList(),
+      'subtitles': _activePlaylist.map((t) => t.subtitle).toList(),
+      'newIndex': updatedCurIdx,
+    });
+    await _syncNativePlaybackState();
+  }
+
+  Future<void> jumpToQueueIndex(int idx) async {
+    if (idx < 0 || idx >= _activePlaylist.length) return;
+    await playPlaylist(
+      tracks: _activePlaylist,
+      startIndex: idx,
+      mode: repeatMode,
+    );
   }
 
   Future<void> togglePlayPause() async {
@@ -836,6 +889,7 @@ class RuqyahService extends ChangeNotifier {
     await _channel.invokeMethod('stop');
     isActive = false;
     isPlaying = false;
+    _activePlaylist.clear();
     notifyListeners();
   }
 
@@ -878,7 +932,7 @@ class RuqyahService extends ChangeNotifier {
 }
 
 // ============================================================================
-// 3. CODE-GENERATED ISLAMIC GEOMETRIC COVER ART (ZERO IMAGE ASSETS)
+// 3. CODE-GENERATED ISLAMIC GEOMETRIC COVER ART
 // ============================================================================
 
 class RuqyahGeometricCover extends StatelessWidget {
@@ -994,7 +1048,6 @@ class _IslamicStarPainter extends CustomPainter {
     final rOuter = size.width * 0.43;
     final rInner = size.width * 0.31;
 
-    // 8-pointed Rub el Hizb geometric star
     for (int rot = 0; rot < 2; rot++) {
       final path = Path();
       final offsetAngle = rot * (math.pi / 4);
@@ -1021,7 +1074,7 @@ class _IslamicStarPainter extends CustomPainter {
 }
 
 // ============================================================================
-// 4. MAIN RUQYAH HUB SCREEN (2 SECTIONS + BOTTOM-RIGHT DOWNLOAD BUTTON)
+// 4. MAIN RUQYAH HUB SCREEN (FULL-WIDTH DOWNLOAD BUTTON BELOW SECOND CARD)
 // ============================================================================
 
 class RuqyahMainScreen extends StatefulWidget {
@@ -1071,6 +1124,7 @@ class _RuqyahMainScreenState extends State<RuqyahMainScreen> {
     final ayatTracks =
         _service.getOfflineTracksForSection(RuqyahSectionType.ayat);
     final activeDownloads = _service.downloadProgress.length;
+    final downloadedCount = _service.downloadedIds.length;
 
     return Scaffold(
       backgroundColor: widget.bgColor,
@@ -1087,40 +1141,13 @@ class _RuqyahMainScreenState extends State<RuqyahMainScreen> {
         ),
         iconTheme: IconThemeData(color: widget.primaryText),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: widget.accentEmerald,
-        foregroundColor: Colors.black,
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => RuqyahDownloadManagerScreen(
-                bgColor: widget.bgColor,
-                cardColor: widget.cardColor,
-                primaryText: widget.primaryText,
-                secondaryText: widget.secondaryText,
-                accentEmerald: widget.accentEmerald,
-              ),
-            ),
-          );
-        },
-        icon: Icon(activeDownloads > 0
-            ? Icons.downloading_rounded
-            : Icons.cloud_download_rounded),
-        label: Text(
-          activeDownloads > 0
-              ? 'Downloading ($activeDownloads)...'
-              : 'Download Ruqyah List',
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-      ),
       body: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 95),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
               children: [
-                // Featured Code-Generated Islamic Art Banner
+                // Featured Islamic Art Banner
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -1220,11 +1247,58 @@ class _RuqyahMainScreenState extends State<RuqyahMainScreen> {
                     );
                   },
                 ),
+
+                const SizedBox(height: 22),
+
+                // Full-Width Download Button placed cleanly in the open space below Card 2
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentEmerald,
+                      foregroundColor: Colors.black,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => RuqyahDownloadManagerScreen(
+                            bgColor: widget.bgColor,
+                            cardColor: widget.cardColor,
+                            primaryText: widget.primaryText,
+                            secondaryText: widget.secondaryText,
+                            accentEmerald: widget.accentEmerald,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: Icon(
+                      activeDownloads > 0
+                          ? Icons.downloading_rounded
+                          : Icons.cloud_download_rounded,
+                      size: 24,
+                    ),
+                    label: Text(
+                      activeDownloads > 0
+                          ? 'Downloading ($activeDownloads in queue)...'
+                          : 'Download Ruqyah List ($downloadedCount/${kRuqyahCatalog.length})',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
 
-          // Persistent Mini Player Bar when audio is active
+          // Persistent Mini Player Bar (completely unobstructed now!)
           if (_service.isActive)
             RuqyahMiniPlayerBar(
               bgColor: widget.bgColor,
@@ -1327,7 +1401,7 @@ class _RuqyahMainScreenState extends State<RuqyahMainScreen> {
 }
 
 // ============================================================================
-// 5. OFFLINE FOLDER SCREEN (IMPORT AUDIO, CONFIRM DELETE, YOUR CHOICE SESSION)
+// 5. OFFLINE FOLDER SCREEN (IMPORT, CONFIRM DELETE, YOUR CHOICE WITH REORDER)
 // ============================================================================
 
 class RuqyahFolderScreen extends StatefulWidget {
@@ -1415,8 +1489,9 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
   }
 
   void _openYourChoiceBuilder(List<PlayableRuqyahTrack> availableTracks) {
+    // Working ordered list so user can move items UP or DOWN AND set repeat counts
+    final List<PlayableRuqyahTrack> workingOrder = List.from(availableTracks);
     final Map<String, int> repeatCounts = {};
-    final List<String> orderedIds = [];
 
     showModalBottomSheet(
       context: context,
@@ -1433,7 +1508,7 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
           }
 
           return SizedBox(
-            height: MediaQuery.of(sheetCtx).size.height * 0.82,
+            height: MediaQuery.of(sheetCtx).size.height * 0.85,
             child: Column(
               children: [
                 const SizedBox(height: 12),
@@ -1450,7 +1525,7 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                   child: Column(
                     children: [
                       Text(
-                        'Your Choice — Custom Ruqyah Session',
+                        'Your Choice — Order & Repeat Session',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
@@ -1459,7 +1534,7 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Select how many times each Surah or Ayat should repeat in sequence (e.g. Al-Fatihah 3x, Al-Ikhlas 3x, Al-Falaq 3x, An-Nas 3x)',
+                        'Use ▲ / ▼ to set playback order (top plays first) and + / - to choose repeat counts.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
@@ -1472,16 +1547,16 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                 ),
                 Expanded(
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: availableTracks.length,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    itemCount: workingOrder.length,
                     itemBuilder: (_, idx) {
-                      final t = availableTracks[idx];
+                      final t = workingOrder[idx];
                       final count = repeatCounts[t.id] ?? 0;
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                            horizontal: 8, vertical: 8),
                         decoration: BoxDecoration(
                           color: widget.bgColor,
                           borderRadius: BorderRadius.circular(14),
@@ -1494,6 +1569,51 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                         ),
                         child: Row(
                           children: [
+                            // Up / Down Order Controls
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: idx > 0
+                                      ? () {
+                                          setSheetState(() {
+                                            final moved =
+                                                workingOrder.removeAt(idx);
+                                            workingOrder.insert(idx - 1, moved);
+                                          });
+                                        }
+                                      : null,
+                                  child: Icon(
+                                    Icons.keyboard_arrow_up_rounded,
+                                    size: 22,
+                                    color: idx > 0
+                                        ? widget.primaryText
+                                        : widget.secondaryText.withOpacity(0.25),
+                                  ),
+                                ),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: idx < workingOrder.length - 1
+                                      ? () {
+                                          setSheetState(() {
+                                            final moved =
+                                                workingOrder.removeAt(idx);
+                                            workingOrder.insert(idx + 1, moved);
+                                          });
+                                        }
+                                      : null,
+                                  child: Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 22,
+                                    color: idx < workingOrder.length - 1
+                                        ? widget.primaryText
+                                        : widget.secondaryText.withOpacity(0.25),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1513,7 +1633,7 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 11,
                                       color: widget.secondaryText,
                                     ),
                                   ),
@@ -1525,13 +1645,12 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                               children: [
                                 IconButton(
                                   constraints: const BoxConstraints(),
-                                  padding: const EdgeInsets.all(6),
+                                  padding: const EdgeInsets.all(5),
                                   onPressed: count > 0
                                       ? () {
                                           setSheetState(() {
                                             if (count == 1) {
                                               repeatCounts.remove(t.id);
-                                              orderedIds.remove(t.id);
                                             } else {
                                               repeatCounts[t.id] = count - 1;
                                             }
@@ -1540,18 +1659,19 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                                       : null,
                                   icon: Icon(
                                     Icons.remove_circle_outline_rounded,
+                                    size: 22,
                                     color: count > 0
                                         ? const Color(0xFFFB7185)
                                         : widget.secondaryText.withOpacity(0.4),
                                   ),
                                 ),
                                 SizedBox(
-                                  width: 28,
+                                  width: 26,
                                   child: Text(
                                     '${count}x',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w900,
                                       color: count > 0
                                           ? widget.accentEmerald
@@ -1561,17 +1681,15 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                                 ),
                                 IconButton(
                                   constraints: const BoxConstraints(),
-                                  padding: const EdgeInsets.all(6),
+                                  padding: const EdgeInsets.all(5),
                                   onPressed: () {
                                     setSheetState(() {
-                                      if (!orderedIds.contains(t.id)) {
-                                        orderedIds.add(t.id);
-                                      }
                                       repeatCounts[t.id] = count + 1;
                                     });
                                   },
                                   icon: Icon(
                                     Icons.add_circle_outline_rounded,
+                                    size: 22,
                                     color: widget.accentEmerald,
                                   ),
                                 ),
@@ -1601,10 +1719,8 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
                           : () {
                               final List<PlayableRuqyahTrack> sequencePlaylist =
                                   [];
-                              for (final id in orderedIds) {
-                                final track = availableTracks
-                                    .firstWhere((e) => e.id == id);
-                                final reps = repeatCounts[id] ?? 1;
+                              for (final track in workingOrder) {
+                                final reps = repeatCounts[track.id] ?? 0;
                                 for (int r = 1; r <= reps; r++) {
                                   sequencePlaylist.add(PlayableRuqyahTrack(
                                     id: '${track.id}_$r',
@@ -1695,7 +1811,6 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
       ),
       body: Column(
         children: [
-          // Action Bar: Play All Sequence + Your Choice (for Ruqyah Ayat)
           if (tracks.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -1892,7 +2007,7 @@ class _RuqyahFolderScreenState extends State<RuqyahFolderScreen> {
 }
 
 // ============================================================================
-// 6. DOWNLOAD RUQYAH LIST (ALL 51 FILES • AUTO-SORT DOWNLOADED TO TOP)
+// 6. DOWNLOAD RUQYAH LIST (ALL 51 FILES • STABLE SERIAL + DOWNLOADED ON TOP)
 // ============================================================================
 
 class RuqyahDownloadManagerScreen extends StatefulWidget {
@@ -1946,7 +2061,7 @@ class _RuqyahDownloadManagerScreenState
           item.subtitle.toLowerCase().contains(q);
     }).toList();
 
-    // Auto-sort: Downloaded & currently downloading items rise to the top, keeping exact catalog order!
+    // Auto-sort: Downloaded & downloading items rise to top, keeping exact catalog order!
     filtered.sort((a, b) {
       final aDone = _service.isDownloaded(a.id) ? 0 : 1;
       final bDone = _service.isDownloaded(b.id) ? 0 : 1;
@@ -2137,7 +2252,7 @@ class _RuqyahDownloadManagerScreenState
 }
 
 // ============================================================================
-// 7. PERSISTENT MINI PLAYER BAR + FULL PLAYER SHEET (LOOP / SEQUENCE / SEEK)
+// 7. PROFESSIONAL MINI PLAYER BAR + FULL PLAYER + NOW PLAYING QUEUE REORDER
 // ============================================================================
 
 class RuqyahMiniPlayerBar extends StatelessWidget {
@@ -2163,6 +2278,163 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  void _openNowPlayingQueue(BuildContext context) {
+    final service = RuqyahService.instance;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (qCtx) => AnimatedBuilder(
+        animation: service,
+        builder: (_, __) {
+          final queue = service.activePlaylist;
+          return SizedBox(
+            height: MediaQuery.of(qCtx).size.height * 0.75,
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: secondaryText.withOpacity(0.35),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Now Playing Queue (${queue.length})',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: primaryText,
+                        ),
+                      ),
+                      Text(
+                        '▲ / ▼ Reorder',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: accentEmerald,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    itemCount: queue.length,
+                    itemBuilder: (_, idx) {
+                      final item = queue[idx];
+                      final isCurrent = idx == service.currentIndex;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? accentEmerald.withOpacity(0.14)
+                              : bgColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            width: 1.5,
+                            color: isCurrent
+                                ? accentEmerald
+                                : secondaryText.withOpacity(0.2),
+                          ),
+                        ),
+                        child: ListTile(
+                          dense: true,
+                          leading: Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isCurrent
+                                  ? accentEmerald
+                                  : secondaryText.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${idx + 1}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: isCurrent ? Colors.black : primaryText,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isCurrent ? accentEmerald : primaryText,
+                            ),
+                          ),
+                          subtitle: Text(
+                            item.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: secondaryText,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                constraints: const BoxConstraints(),
+                                padding: const EdgeInsets.all(4),
+                                onPressed: idx > 0
+                                    ? () => service.moveQueueItem(idx, idx - 1)
+                                    : null,
+                                icon: Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  color: idx > 0
+                                      ? primaryText
+                                      : secondaryText.withOpacity(0.25),
+                                ),
+                              ),
+                              IconButton(
+                                constraints: const BoxConstraints(),
+                                padding: const EdgeInsets.all(4),
+                                onPressed: idx < queue.length - 1
+                                    ? () => service.moveQueueItem(idx, idx + 1)
+                                    : null,
+                                icon: Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: idx < queue.length - 1
+                                      ? primaryText
+                                      : secondaryText.withOpacity(0.25),
+                                ),
+                              ),
+                            ],
+                          ),
+                          onTap: () => service.jumpToQueueIndex(idx),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openFullPlayer(BuildContext context) {
     final service = RuqyahService.instance;
     showModalBottomSheet(
@@ -2182,13 +2454,14 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
 
           final dur = service.durationMs > 0 ? service.durationMs : 1;
           final pos = service.positionMs.clamp(0, dur);
+          final rem = (dur - pos).clamp(0, dur);
 
           String modeLabel;
           IconData modeIcon;
           String nextMode;
           switch (service.repeatMode) {
             case 'loop_one':
-              modeLabel = 'Loop One (1x∞)';
+              modeLabel = 'Loop One';
               modeIcon = Icons.repeat_one_rounded;
               nextMode = 'loop_all';
               break;
@@ -2198,35 +2471,63 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
               nextMode = 'sequence';
               break;
             default:
-              modeLabel = 'Sequence Play';
+              modeLabel = 'Sequence';
               modeIcon = Icons.playlist_play_rounded;
               nextMode = 'loop_one';
           }
 
           return Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: secondaryText.withOpacity(0.35),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                // Top Bar with Close Down & Queue List Icon
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetCtx),
+                      icon: Icon(Icons.keyboard_arrow_down_rounded,
+                          size: 30, color: primaryText),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: accentEmerald.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        service.totalTracks > 0
+                            ? '${service.currentIndex + 1} / ${service.totalTracks}'
+                            : '1 / 1',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: accentEmerald,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Now Playing Queue',
+                      onPressed: () => _openNowPlayingQueue(sheetCtx),
+                      icon: Icon(Icons.queue_music_rounded,
+                          size: 26, color: accentEmerald),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
+
+                const SizedBox(height: 10),
                 RuqyahGeometricCover(
-                  size: 200,
+                  size: 195,
                   isPlaying: service.isPlaying,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Text(
                   service.currentTitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 17.5,
                     fontWeight: FontWeight.w900,
                     color: primaryText,
                   ),
@@ -2236,12 +2537,12 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                   service.currentSubtitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: secondaryText,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Slider(
                   value: pos.toDouble(),
                   min: 0,
@@ -2259,7 +2560,7 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: secondaryText)),
-                      Text(_fmtDuration(dur),
+                      Text('-${_fmtDuration(rem)}',
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -2267,10 +2568,20 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                // Main Transport Controls: Shuffle | Prev | Play/Pause | Next | Repeat
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    IconButton(
+                      tooltip: 'Shuffle Queue',
+                      onPressed: service.toggleShuffle,
+                      icon: Icon(
+                        Icons.shuffle_rounded,
+                        size: 24,
+                        color: service.isShuffle ? accentEmerald : secondaryText,
+                      ),
+                    ),
                     IconButton(
                       iconSize: 34,
                       color: primaryText,
@@ -2281,8 +2592,8 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(36),
                       onTap: service.togglePlayPause,
                       child: Container(
-                        width: 68,
-                        height: 68,
+                        width: 66,
+                        height: 66,
                         decoration: BoxDecoration(
                           color: accentEmerald,
                           shape: BoxShape.circle,
@@ -2302,19 +2613,27 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                       onPressed: service.next,
                       icon: const Icon(Icons.skip_next_rounded),
                     ),
+                    IconButton(
+                      tooltip: modeLabel,
+                      onPressed: () => service.setRepeatMode(nextMode),
+                      icon: Icon(
+                        modeIcon,
+                        size: 25,
+                        color: accentEmerald,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    TextButton.icon(
-                      onPressed: () => service.setRepeatMode(nextMode),
-                      icon: Icon(modeIcon, color: accentEmerald),
-                      label: Text(
-                        modeLabel,
-                        style: TextStyle(
-                            color: accentEmerald, fontWeight: FontWeight.w800),
+                    Text(
+                      'Mode: $modeLabel',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: accentEmerald,
                       ),
                     ),
                     TextButton.icon(
@@ -2323,10 +2642,11 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                         Navigator.pop(sheetCtx);
                       },
                       icon: const Icon(Icons.stop_circle_outlined,
-                          color: Color(0xFFFB7185)),
+                          size: 18, color: Color(0xFFFB7185)),
                       label: const Text(
                         'Stop Player',
                         style: TextStyle(
+                            fontSize: 12.5,
                             color: Color(0xFFFB7185),
                             fontWeight: FontWeight.w800),
                       ),
@@ -2347,7 +2667,7 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
     return InkWell(
       onTap: () => _openFullPlayer(context),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: cardColor,
           border: Border(
@@ -2358,8 +2678,8 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: accentEmerald.withOpacity(0.16),
                 borderRadius: BorderRadius.circular(10),
@@ -2378,25 +2698,59 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: primaryText,
                     ),
                   ),
-                  Text(
-                    service.totalTracks > 1
-                        ? 'Track ${service.currentIndex + 1}/${service.totalTracks} • Tap for full player'
-                        : 'Tap for loop & seek controls',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: accentEmerald,
-                    ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (service.totalTracks > 1)
+                        Container(
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: accentEmerald.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${service.currentIndex + 1}/${service.totalTracks}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: accentEmerald,
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        child: Text(
+                          'Tap for full player & queue',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: secondaryText,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             IconButton(
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.all(6),
+              onPressed: service.previous,
+              icon: Icon(Icons.skip_previous_rounded,
+                  color: primaryText, size: 24),
+            ),
+            IconButton(
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.all(4),
               onPressed: service.togglePlayPause,
               icon: Icon(
                 service.isPlaying
@@ -2407,9 +2761,11 @@ class RuqyahMiniPlayerBar extends StatelessWidget {
               ),
             ),
             IconButton(
-              onPressed: service.stop,
-              icon: const Icon(Icons.close_rounded,
-                  color: Color(0xFFFB7185), size: 22),
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.all(6),
+              onPressed: service.next,
+              icon: Icon(Icons.skip_next_rounded,
+                  color: primaryText, size: 24),
             ),
           ],
         ),
