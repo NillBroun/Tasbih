@@ -57,6 +57,7 @@ class DuaItem {
   final String category;
   final String title;
   final String arabic;
+  final String transliteration;
   final String translation;
   final String reference;
   final bool isCustom;
@@ -67,6 +68,7 @@ class DuaItem {
     required this.category,
     required this.title,
     required this.arabic,
+    this.transliteration = '',
     required this.translation,
     required this.reference,
     this.isCustom = false,
@@ -82,6 +84,7 @@ class DuaItem {
       category: json['category']?.toString() ?? 'General',
       title: json['title']?.toString() ?? '',
       arabic: json['arabic']?.toString() ?? '',
+      transliteration: json['transliteration']?.toString() ?? '',
       translation: json['translation']?.toString() ?? '',
       reference: json['reference']?.toString() ?? '',
       isCustom: false,
@@ -94,6 +97,7 @@ class DuaItem {
         'category': category,
         'title': title,
         'arabic': arabic,
+        'transliteration': transliteration,
         'translation': translation,
         'reference': reference,
       };
@@ -107,6 +111,7 @@ class DuaItem {
         category: json['category']?.toString() ?? 'My Duas',
         title: json['title']?.toString() ?? '',
         arabic: json['arabic']?.toString() ?? '',
+        transliteration: json['transliteration']?.toString() ?? '',
         translation: json['translation']?.toString() ?? '',
         reference: json['reference']?.toString() ?? 'Personal Dua',
         isCustom: true,
@@ -1628,7 +1633,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                         featureRow(
                           Icons.menu_book_rounded,
                           '115 Duas in 12 Languages',
-                          'Read authentic daily Duas in 12 languages. Tap the ♥ circle in the top bar for favorites, or tap the + circle to add your own personal Duas.',
+                          'Read authentic daily Duas with Arabic text, pronunciation (transliteration), and translation in 12 languages.',
                         ),
                         featureRow(
                           Icons.notifications_active_rounded,
@@ -2034,7 +2039,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 3-LINE MENU PAGE (WITH RUQYAH SHARI'AH & ABOUT QR CODE)
+  // 3-LINE MENU PAGE
   // ==========================================================================
 
   Widget _buildMenuPage() {
@@ -3027,7 +3032,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
   }
 
   // ==========================================================================
-  // 12-LANGUAGE PICKER & DAILY DUAS READER
+  // 12-LANGUAGE PICKER & DAILY DUAS READER (ARABIC + TRANSLITERATION + MEANING)
   // ==========================================================================
 
   void _openLanguagePicker(BuildContext ctx, VoidCallback onChanged) {
@@ -3137,6 +3142,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
           final q = searchQuery.toLowerCase();
           final matchesSearch = q.isEmpty ||
               d.title.toLowerCase().contains(q) ||
+              d.transliteration.toLowerCase().contains(q) ||
               d.translation.toLowerCase().contains(q) ||
               d.arabic.contains(searchQuery);
           return matchesCat && matchesSearch;
@@ -3421,9 +3427,26 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                                     size: 19,
                                                     color: _secondaryText),
                                                 onPressed: () {
-                                                  Clipboard.setData(ClipboardData(
-                                                      text:
-                                                          '${dua.title}\n${dua.arabic}\n${dua.translation} (${dua.reference})'));
+                                                  final buffer = StringBuffer();
+                                                  buffer.writeln(dua.title);
+                                                  if (dua.arabic.isNotEmpty) {
+                                                    buffer.writeln(dua.arabic);
+                                                  }
+                                                  if (dua.transliteration
+                                                      .isNotEmpty) {
+                                                    buffer.writeln(
+                                                        dua.transliteration);
+                                                  }
+                                                  if (dua.translation
+                                                      .isNotEmpty) {
+                                                    buffer.writeln(
+                                                        '${dua.translation} (${dua.reference})');
+                                                  }
+                                                  Clipboard.setData(
+                                                      ClipboardData(
+                                                          text: buffer
+                                                              .toString()
+                                                              .trim()));
                                                   ScaffoldMessenger.of(ctx)
                                                       .showSnackBar(
                                                     SnackBar(
@@ -3483,6 +3506,38 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                                           ),
                                         ),
                                       ],
+                                      if (dua.transliteration.isNotEmpty) ...[
+                                        const SizedBox(height: 10),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 10),
+                                          decoration: BoxDecoration(
+                                            color: _accentEmerald
+                                                .withOpacity(0.08),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            border: Border.all(
+                                              width: 1.2,
+                                              color: _accentEmerald
+                                                  .withOpacity(0.28),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            dua.transliteration,
+                                            textDirection: rtlCard
+                                                ? TextDirection.rtl
+                                                : TextDirection.ltr,
+                                            style: TextStyle(
+                                              fontSize: 14 * _fontScale,
+                                              fontWeight: FontWeight.w700,
+                                              fontStyle: FontStyle.italic,
+                                              height: 1.48,
+                                              color: _accentEmerald,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       if (dua.translation.isNotEmpty) ...[
                                         const SizedBox(height: 12),
                                         SizedBox(
@@ -3536,6 +3591,8 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
       BuildContext ctx, DuaItem? existing, VoidCallback onSaved) {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final arabicCtrl = TextEditingController(text: existing?.arabic ?? '');
+    final translitCtrl =
+        TextEditingController(text: existing?.transliteration ?? '');
     final transCtrl = TextEditingController(text: existing?.translation ?? '');
     final refCtrl = TextEditingController(text: existing?.reference ?? '');
 
@@ -3568,6 +3625,13 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                     const InputDecoration(labelText: 'Arabic Text (Optional)'),
               ),
               TextField(
+                controller: translitCtrl,
+                maxLines: 3,
+                style: TextStyle(color: _primaryText),
+                decoration: const InputDecoration(
+                    labelText: 'Pronunciation / Transliteration (Optional)'),
+              ),
+              TextField(
                 controller: transCtrl,
                 maxLines: 3,
                 style: TextStyle(color: _primaryText),
@@ -3592,6 +3656,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
             onPressed: () {
               final title = titleCtrl.text.trim();
               final arabic = arabicCtrl.text.trim();
+              final translit = translitCtrl.text.trim();
               final trans = transCtrl.text.trim();
               if (title.isEmpty && arabic.isEmpty) return;
 
@@ -3607,6 +3672,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       category: 'My Duas',
                       title: title.isEmpty ? 'My Personal Dua' : title,
                       arabic: arabic,
+                      transliteration: translit,
                       translation: trans,
                       reference: refCtrl.text.trim().isEmpty
                           ? 'Personal Dua'
@@ -3624,6 +3690,7 @@ class _TasbihAppState extends State<TasbihApp> with WidgetsBindingObserver {
                       category: 'My Duas',
                       title: title.isEmpty ? 'My Personal Dua' : title,
                       arabic: arabic,
+                      transliteration: translit,
                       translation: trans,
                       reference: refCtrl.text.trim().isEmpty
                           ? 'Personal Dua'
